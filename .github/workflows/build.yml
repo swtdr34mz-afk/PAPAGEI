@@ -69,7 +69,7 @@ jobs:
           echo "matrix=$m" >> "$GITHUB_OUTPUT"; echo "mac=$WANT_MAC" >> "$GITHUB_OUTPUT"; echo "$m"
 
   # the engine's tests (tests/engine_tests.cpp): tuning at three rates, aliasing, the filter's own note, the envelopes,
-  # every program and effect, the sequence, the arpeggio, 220 random patches, the cost; no JUCE needed
+  # every source of every switch, the programs, 300 random patches, the cost; no JUCE needed
   tests:
     runs-on: ubuntu-latest
     steps:
@@ -82,7 +82,7 @@ jobs:
         run: build-tests/engine_tests
 
   # the plugin standard's measurable part, on the real plugin (tools/snapshot.cpp): INIT at the start, state, silence, the
-  # window's size, every knob in every view, no part on another; and the three views as pictures
+  # window's size, every knob, no part on another; and pictures of it
   standard:
     runs-on: ubuntu-22.04
     timeout-minutes: 40

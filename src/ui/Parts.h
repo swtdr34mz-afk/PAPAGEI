@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (PAPAGEI) */
+/* PAPAGEI's own parts, pixel by pixel under one lamp (up and to the left): the black knob with its anodised metal cap, the
+ * lamps in their chrome rings, the panel's fine dark green coat with the lamp in it. */
+#pragma once
+#include <juce_gui_basics/juce_gui_basics.h>
+
+namespace parts
+{
+const juce::Colour GLOW(0xffff7038), PRINT(0xffe2dfd0);
+
+/* a knob as an image, (d * 1.6) square, its middle in the middle; the ribs, the pointer and the wear turn with the
+ * angle, the light on the metal stays where the lamp is. metal: the cap's colour */
+juce::Image knob(float d, juce::Colour metal, float angle, juce::uint32 seed, float scale);
+/* a lamp in its ring; the glow ends 3.2 r from its middle */
+void lamp(juce::Graphics &g, juce::Point<float> c, float r, float on);
+/* the panel's coat: a fine grain that glints under the lamp */
+juce::Image coat(int w, int h, float scale, juce::Colour base, float lampX, float lampY, float lampR, juce::uint32 seed);
+} // namespace parts
