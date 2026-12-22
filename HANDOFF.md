@@ -13,7 +13,8 @@
 - Eigenes gegenueber dem Original: Mod-Osc-Sync, Echo, Hall, HOLD, LEGATO, VCM, FINISH. OUTPUT II ist kein zweiter Ausgang, sondern
   ein angezerrter Weg am Filter vorbei, der mit der Taste oeffnet.
 - GUI (src/PluginEditor.cpp, src/ui/Parts.cpp, src/ui/Toggle.cpp aus HERRIN): zwoelf Module, 1520 x 730, Anordnung wie das Original,
-  dunkelgruen, eloxierte Kappen, Leuchtfarbe Orange-Rot.
+  schwarz mit Alu-Seiten, Silberkappen (Schalter dunkler), Schrift Chakra Petch, ein Ara aus gefaltetem Stahl als Emblem
+  (Parts.cpp headSteel/headLight): Auge und Fugen leuchten mit dem VCA. Eine Leuchtfarbe: parts::GLOW.
 - Tooltips und Manual: docs/manual-entry.py (Werkzeuge: tools/manuals der Homepage).
 
 ## Offen

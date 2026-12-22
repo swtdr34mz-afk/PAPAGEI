@@ -7,6 +7,7 @@
 #include "PluginEditor.h"
 #include "SwtdWelcome.h"
 #include "WindowSize.h"
+#include "ui/Parts.h"
 #include <cstdlib>
 using namespace pap;
 
@@ -156,7 +157,7 @@ static int standardTest()
             auto core = [](juce::Component *c) {
                 auto r = c->getBounds();
                 const juce::String t(typeid(*c).name());
-                return t.contains("Knob") ? r.reduced((int)(r.getWidth() * 0.16f)) : t.contains("Lamp") ? r.reduced(9) : t.contains("Switch") ? r.reduced(5, 4) : r;
+                return t.contains("Knob") ? r.reduced((int)(r.getWidth() * 0.16f)) : t.contains("Lamp") ? r.reduced(9) : t.contains("Head") ? r.reduced(4) : t.contains("Switch") ? r.reduced(5, 4) : r;
             };
             juce::StringArray hits;
             for (size_t i = 0; i < vis.size(); i++) {
@@ -186,6 +187,7 @@ int main(int argc, char **argv)
     p->setCurrentProgram(argc > 3 ? std::atoi(argv[3]) : 0);
     welcome::seen("PAPAGEI");
     if (std::getenv("PAPAGEI_PLAY")) run(*p, 30, note(48, true));
+    if (auto *c = std::getenv("PAPAGEI_GLOW")) parts::GLOW = juce::Colour::fromString(c);
     p->uiScale = 0.7f;
     p->uiScaleSet = true;
     std::unique_ptr<juce::AudioProcessorEditor> ed(p->createEditor());

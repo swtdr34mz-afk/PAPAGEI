@@ -68,9 +68,8 @@ juce_add_plugin(Papagei
     BLUETOOTH_PERMISSION_TEXT "PAPAGEI uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
 juce_add_binary_data(PapageiData SOURCES
-    fonts/FiraSans-SemiBold.ttf
-    fonts/FiraSans-Bold.ttf
-    fonts/FiraSans-ExtraBold.ttf
+    fonts/ChakraPetch-SemiBold.ttf
+    fonts/ChakraPetch-Bold.ttf
     fonts/AnonymousPro-Bold.ttf
     res/swtdr34mz-tag.png
     )

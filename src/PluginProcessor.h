@@ -117,7 +117,7 @@ private:
     static bool programFromXml(const juce::XmlElement &x, pap::Program &p);
 
 public:
-    swtd::remote::Remote remote{"PAPAGEI", juce::Colour(0xffff7038), this};
+    swtd::remote::Remote remote{"PAPAGEI", juce::Colour(0xff2cf5c0), this};
 
 private:
     void setupRemote();

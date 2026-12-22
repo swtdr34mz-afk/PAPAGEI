@@ -29,7 +29,7 @@ constexpr float X0 = 44.0f, CW = 119.33f, Y0 = 62.0f, Y1 = 674.0f, KD = 46.0f;
 constexpr float ROW[5] = {167.0f, 267.5f, 369.0f, 488.0f, 599.0f};
 constexpr float cx(int col) { return X0 + CW * ((float)col + 0.5f); }
 double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
-const Colour STEEL(0xffd6d9da), RED(0xffd8503a), YELLOW(0xffdfae3c), BLUE(0xff4a8fc4), PLUME(0xff5fae62);
+const Colour ALU(0xffdde0e2), DARK(0xff6b7177);                               /* (the knobs' caps: bright; the switches' darker) */
 
 juce::String text(Proc &P, int p)
 {
@@ -65,7 +65,15 @@ void line(juce::Graphics &g, Pt a, Pt b, float w = 1.1f, float alpha = 0.75f)
 void box(juce::Graphics &g, Rect r, float rad, float w)
 {
     g.setColour(PRINT.withAlpha(0.72f));
-    g.drawRoundedRectangle(r, rad, w);
+    juce::Path p;                                                             /* (two corners cut) */
+    p.startNewSubPath(r.getX(), r.getY());
+    p.lineTo(r.getRight() - rad, r.getY());
+    p.lineTo(r.getRight(), r.getY() + rad);
+    p.lineTo(r.getRight(), r.getBottom());
+    p.lineTo(r.getX() + rad, r.getBottom());
+    p.lineTo(r.getX(), r.getBottom() - rad);
+    p.closeSubPath();
+    g.strokePath(p, juce::PathStrokeType(w));
     if (printedAt) for (auto &l : {r.withHeight(1.0f), r.withTop(r.getBottom() - 1.0f), r.withWidth(1.0f), r.withLeft(r.getRight() - 1.0f)}) printedAt->push_back(l);
 }
 Pt polar(Pt c, float a, float r) { return {c.x + std::sin(a) * r, c.y - std::cos(a) * r}; }
@@ -221,6 +229,25 @@ private:
     float shown = 0.0f;
 };
 
+/* the emblem's light: its eye wakes with the key and falls with the amplifier */
+juce::AffineTransform headAt() { return juce::AffineTransform::translation(cx(11) - 58.0f, 134.0f); }
+class Head : public juce::Component, public Panel::Live
+{
+public:
+    explicit Head(std::function<float()> f) : level(std::move(f)) { setInterceptsMouseClicks(false, false); }
+    void paint(juce::Graphics &g) override { parts::headLight(g, headAt().translated((float)-getX(), (float)-getY()), shown); }
+    void poll() override
+    {
+        const float v = juce::jlimit(0.0f, 1.0f, level()), to = shown + (v - shown) * (v > shown ? 0.8f : 0.35f);
+        if (std::abs(to - shown) > 0.012f) { shown = to; repaint(); }
+        else if (shown != v && std::abs(v - shown) < 0.05f) { shown = v; repaint(); }
+    }
+
+private:
+    std::function<float()> level;
+    float shown = 0.0f;
+};
+
 /* ------------------------------------------------------------- the top edge's buttons --- */
 class TopKey : public juce::Component, public Panel::Live
 {
@@ -229,7 +256,7 @@ public:
     void paint(juce::Graphics &g) override
     {
         auto r = getLocalBounds().toFloat().reduced(1.5f);
-        g.setColour(on ? Colour(0xff2a1710) : Colour(0xff141a17));
+        g.setColour(on ? Colour(0xff0c2620) : Colour(0xff16181a));
         g.fillRoundedRectangle(r, 4.0f);
         g.setColour(on ? GLOW.withAlpha(0.85f) : juce::Colours::white.withAlpha(isMouseOver() ? 0.40f : 0.20f));
         g.drawRoundedRectangle(r, 4.0f, on ? 1.4f : 1.0f);
@@ -259,17 +286,17 @@ private:
 /* -------------------------------------------------------------------- what stands where --- */
 struct K { int p, col; float y; Colour cap; const char *name; float d = KD; };
 const K KNOBS[] = {
-    {P_MFREQ, 0, ROW[0], BLUE, "FREQUENCY"}, {P_MPW, 0, ROW[1], BLUE, "PULSEWIDTH"},
-    {P_TUNE, 1, ROW[0], RED, "TUNE"}, {P_GLIDE, 1, ROW[1], RED, "GLIDE"}, {P_OMOD, 1, ROW[2], BLUE, "MODULATION"}, {P_OATT, 1, ROW[3], STEEL, "ATTENUATOR"},
-    {P_O1MIX, 2, ROW[2], RED, "WAVEFORM MIX"}, {P_O1ATT, 2, ROW[3], STEEL, "ATTENUATOR"},
-    {P_O2PITCH, 3, ROW[1], RED, "PITCH"}, {P_O2MIX, 3, ROW[2], RED, "WAVEFORM MIX"},
-    {P_MIX1, 4, ROW[0], YELLOW, "AUDIO OSC."}, {P_MIX2, 4, ROW[1], YELLOW, "AUDIO/SUB OSC."}, {P_MIX3, 4, ROW[2], YELLOW, "NOISE SIGNAL"},
-    {P_CUT, 5, ROW[0] + 22.0f, PLUME, "CUTOFF FREQUENCY", 62.0f}, {P_RES, 5, ROW[2], PLUME, "CHARACTER"},
-    {P_FENV, 6, ROW[0], PLUME, "AMOUNT OF ENV."}, {P_FMOD, 6, ROW[1], BLUE, "MODULATION"}, {P_FATT, 6, ROW[3], STEEL, "ATTENUATOR"},
-    {P_ATTACK, 7, ROW[0], YELLOW, "ATTACK TIME"}, {P_DECAY, 7, ROW[2], YELLOW, "DECAY TIME"},
-    {P_ADECAY, 8, ROW[0], RED, "DECAY TIME"}, {P_AVEL, 8, ROW[1], RED, "VELOCITY AMT"}, {P_VOL, 8, ROW[2], RED, "OUTPUT LEVEL"},
-    {P_EMIX, 9, ROW[0], BLUE, "ECHO MIX"}, {P_ETIME, 9, ROW[1], BLUE, "TIME"}, {P_EREP, 9, ROW[2], BLUE, "REPEATS"}, {P_HMIX, 9, ROW[3], PLUME, "HALL MIX"}, {P_HSIZE, 9, ROW[4], PLUME, "SIZE"},
-    {P_BEND, 10, ROW[0], STEEL, "BEND RANGE"}, {P_O2LVL, 10, ROW[3], YELLOW, "OUTPUT II LEVEL"},
+    {P_MFREQ, 0, ROW[0], ALU, "FREQUENCY"}, {P_MPW, 0, ROW[1], ALU, "PULSEWIDTH"},
+    {P_TUNE, 1, ROW[0], ALU, "TUNE"}, {P_GLIDE, 1, ROW[1], ALU, "GLIDE"}, {P_OMOD, 1, ROW[2], ALU, "MODULATION"}, {P_OATT, 1, ROW[3], ALU, "ATTENUATOR"},
+    {P_O1MIX, 2, ROW[2], ALU, "WAVEFORM MIX"}, {P_O1ATT, 2, ROW[3], ALU, "ATTENUATOR"},
+    {P_O2PITCH, 3, ROW[1], ALU, "PITCH"}, {P_O2MIX, 3, ROW[2], ALU, "WAVEFORM MIX"},
+    {P_MIX1, 4, ROW[0], ALU, "AUDIO OSC."}, {P_MIX2, 4, ROW[1], ALU, "AUDIO/SUB OSC."}, {P_MIX3, 4, ROW[2], ALU, "NOISE SIGNAL"},
+    {P_CUT, 5, ROW[0] + 22.0f, ALU, "CUTOFF FREQUENCY", 62.0f}, {P_RES, 5, ROW[2], ALU, "CHARACTER"},
+    {P_FENV, 6, ROW[0], ALU, "AMOUNT OF ENV."}, {P_FMOD, 6, ROW[1], ALU, "MODULATION"}, {P_FATT, 6, ROW[3], ALU, "ATTENUATOR"},
+    {P_ATTACK, 7, ROW[0], ALU, "ATTACK TIME"}, {P_DECAY, 7, ROW[2], ALU, "DECAY TIME"},
+    {P_ADECAY, 8, ROW[0], ALU, "DECAY TIME"}, {P_AVEL, 8, ROW[1], ALU, "VELOCITY AMT"}, {P_VOL, 8, ROW[2], ALU, "OUTPUT LEVEL"},
+    {P_EMIX, 9, ROW[0], ALU, "ECHO MIX"}, {P_ETIME, 9, ROW[1], ALU, "TIME"}, {P_EREP, 9, ROW[2], ALU, "REPEATS"}, {P_HMIX, 9, ROW[3], ALU, "HALL MIX"}, {P_HSIZE, 9, ROW[4], ALU, "SIZE"},
+    {P_BEND, 10, ROW[0], ALU, "BEND RANGE"}, {P_O2LVL, 10, ROW[3], ALU, "OUTPUT II LEVEL"},
 };
 /* (the four positions from the lower left to the lower right, as the pointer goes) */
 struct S4 { int p, col; float y; const char *name; const char *pos[4]; };
@@ -381,12 +408,12 @@ void Panel::build()
     juce::uint32 seed = 77;
     auto put = [](juce::Component *c, Rect r) { c->setBounds(r.toNearestInt()); };
     for (auto &k : KNOBS) put(add<Knob>(*this, proc.param(k.p), k.p, k.d, k.cap, seed += 131), Knob::boundsAt(cx(k.col), k.y, k.d));
-    for (auto &s : SOURCES) put(add<Knob>(*this, proc.param(s.p), s.p, KD, STEEL, seed += 131, Knob::SOURCE), Knob::boundsAt(cx(s.col), s.y, KD));
-    for (int c = 2; c < 4; c++) { const int p = c == 2 ? P_O1OCT : P_O2OCT; put(add<Knob>(*this, proc.param(p), p, KD, STEEL, seed += 131, Knob::OCTAVE), Knob::boundsAt(cx(c), ROW[0], KD)); }
+    for (auto &s : SOURCES) put(add<Knob>(*this, proc.param(s.p), s.p, KD, DARK, seed += 131, Knob::SOURCE), Knob::boundsAt(cx(s.col), s.y, KD));
+    for (int c = 2; c < 4; c++) { const int p = c == 2 ? P_O1OCT : P_O2OCT; put(add<Knob>(*this, proc.param(p), p, KD, DARK, seed += 131, Knob::OCTAVE), Knob::boundsAt(cx(c), ROW[0], KD)); }
     for (auto &t : TOGGLES) put(add<Switch>(*this, proc.param(t.p), t.p, false, seed += 131), Switch::boundsAt(t.x, t.y));
     put(add<Switch>(*this, proc.param(P_KIND), P_KIND, true, seed += 131), Switch::boundsAt(cx(7), ROW[1]));
     /* the two that belong to the plugin, not to the sound */
-    auto *v = add<Knob>(*this, proc.apvts.getParameter("vcm"), -1, KD, STEEL, seed += 131);
+    auto *v = add<Knob>(*this, proc.apvts.getParameter("vcm"), -1, KD, ALU, seed += 131);
     v->label = "VCM";
     put(v, Knob::boundsAt(cx(10), ROW[2], KD));
     auto *f = add<Switch>(*this, proc.apvts.getParameter("finish"), -1, false, seed += 131);
@@ -396,7 +423,7 @@ void Panel::build()
     put(add<Lamp>([this] { return proc.triLed.load(); }), Lamp::boundsAt(cx(0) - TW, ROW[3]));
     put(add<Lamp>([this] { return proc.pulseLed.load(); }), Lamp::boundsAt(cx(0) + TW, ROW[3]));
     put(add<Lamp>([this] { return proc.envLed.load(); }), Lamp::boundsAt(cx(7), ROW[3]));
-    put(add<Lamp>([this] { return proc.gateLed.load() ? 1.0f : 0.0f; }), Lamp::boundsAt(cx(11), ROW[3]));
+    put(add<Head>([this] { return proc.ampLed.load(); }), Rect(CW - 6, 392).withCentre({cx(11), 322}));
 
     auto top = [&](const char *t, float x, float w, std::function<void()> fn) {
         auto *b = add<TopKey>(t, std::move(fn));
@@ -449,94 +476,33 @@ static void wave(juce::Graphics &g, float x, float y, int kind)
     g.strokePath(p, juce::PathStrokeType(1.4f, juce::PathStrokeType::mitered));
     if (printedAt) printedAt->push_back(p.getBounds().expanded(1.5f));
 }
-/* the bird: screen-printed in the caps' colours, sitting on a jack plug; a few flakes of ink are gone */
-static void bird(juce::Graphics &g, float x, float y, float s)
-{
-    juce::Graphics::ScopedSaveState keep(g);
-    g.addTransform(juce::AffineTransform::scale(s).translated(x, y));
-    auto shape = [&](std::initializer_list<float> v, Colour c) {               /* (start, then cubics) */
-        juce::Path p;
-        auto i = v.begin();
-        const float sx = *i++, sy = *i++;
-        p.startNewSubPath(sx, sy);
-        while (v.end() - i >= 6) { const float a = i[0], b = i[1], c0 = i[2], d = i[3], e = i[4], f = i[5]; p.cubicTo(a, b, c0, d, e, f); i += 6; }
-        p.closeSubPath();
-        g.setColour(c);
-        g.fillPath(p);
-    };
-    const Colour r(0xffc9482f), bl(0xff3a7fb4), ye(0xffd9a636), gr(0xff58a35c), ink(0xff0b1712), cream(0xffe2dfd0);
-    /* the tail: three long feathers hanging behind the perch */
-    shape({-6, 34, -12, 58, -16, 80, -13, 104, -8, 84, -3, 58, 3, 38}, bl);
-    shape({-1, 36, -5, 58, -6, 74, -2, 96, 2, 78, 5, 58, 8, 38}, r);
-    shape({5, 34, 5, 52, 6, 66, 10, 82, 12, 64, 12, 50, 12, 34}, ye);
-    /* the body and the head */
-    shape({-20, 4, -24, -22, -16, -44, 4, -46, 22, -46, 28, -30, 24, -14, 20, 6, 20, 26, 8, 42, -8, 40, -18, 26, -20, 4}, r);
-    /* the wing: shoulder, middle, tips */
-    shape({-21, -8, -8, -18, 6, -8, 6, 8, 6, 26, -4, 44, -14, 56, -18, 38, -24, 14, -21, -8}, bl);
-    shape({-20, -6, -9, -14, 4, -6, 4, 6, -3, 14, -13, 14, -20, 8, -21, 2, -21, -2, -20, -6}, ye);
-    shape({-20, 3, -13, 9, -3, 9, 4, 3, 5, 10, 4, 15, 2, 19, -6, 24, -14, 23, -19, 17, -20, 12, -20, 8, -20, 3}, gr);
-    /* the cheek, the beak, the eye */
-    shape({2, -40, 14, -44, 24, -36, 22, -26, 18, -20, 6, -22, 2, -28, 0, -32, 0, -36, 2, -40}, cream);
-    shape({17, -41, 30, -44, 40, -34, 34, -14, 32, -20, 27, -25, 19, -24, 22, -30, 20, -36, 17, -41}, Colour(0xffefe3bd));
-    shape({33, -38, 41, -33, 36, -15, 32, -19, 34, -25, 35, -31, 33, -38}, ink);          /* (its dark tip) */
-    shape({19, -23, 25, -25, 30, -21, 31, -15, 27, -13, 21, -15, 19, -23}, ink);
-    {
-        juce::Path q;                                                         /* (where the beak begins) */
-        q.startNewSubPath(17.5f, -41);
-        q.cubicTo(20.5f, -36, 22, -30, 19.5f, -23.5f);
-        g.setColour(ink);
-        g.strokePath(q, juce::PathStrokeType(1.3f));
-    }
-    g.setColour(ink);
-    g.fillEllipse(7.5f, -37.5f, 6.4f, 6.4f);
-    g.setColour(cream);
-    g.fillEllipse(10.6f, -36.4f, 1.8f, 1.8f);
-    /* the perch: a jack plug, its cable going off */
-    g.setColour(cream);
-    g.fillRoundedRectangle(-46, 40, 22, 5.0f, 2.0f);
-    g.fillRect(Rect(-23, 40, 3, 5.0f));
-    g.fillRect(Rect(-19, 39.2f, 14, 6.6f));
-    g.fillRoundedRectangle(-4, 36.5f, 40, 12.0f, 2.5f);
-    juce::Path cab;
-    cab.startNewSubPath(36, 42.5f);
-    cab.cubicTo(50, 42.5f, 48, 58, 46, 70);
-    g.strokePath(cab, juce::PathStrokeType(3.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    {   /* ink that is gone: pinholes and flakes, down to the lacquer */
-        juce::Random q(0x5EED);
-        for (int i = 0; i < 90; i++) {
-            const float fx = -26 + q.nextFloat() * 62, fy = -46 + q.nextFloat() * 140, d = 0.4f + 1.3f * q.nextFloat() * q.nextFloat();
-            g.setColour(Colour(0xff13261d).withAlpha(0.55f + 0.4f * q.nextFloat()));
-            g.fillEllipse(fx, fy, d * (0.7f + 0.9f * q.nextFloat()), d);
-        }
-    }
-    /* the feet */
-    g.setColour(ink);
-    for (float f : {3.0f, 8.0f, 13.0f}) g.fillRoundedRectangle(f, 34.5f, 3.2f, 8.0f, 1.6f);
-}
-
 void Panel::paintBackground(juce::Graphics &g)
 {
     using namespace juce;
-    g.fillAll(Colour(0xff060a08));
+    g.fillAll(Colour(0xff060708));
     auto rear = Rect(0, 0, (float)W, TOP);
-    g.setGradientFill(ColourGradient(Colour(0xff080b0a), 0, 0, Colour(0xff111513), 0, TOP, false));
+    g.setGradientFill(ColourGradient(Colour(0xff08090a), 0, 0, Colour(0xff121416), 0, TOP, false));
     g.fillRect(rear);
     const float cheek = 34.0f, lip = 40.0f;
     auto body = Rect(cheek, TOP, (float)W - 2 * cheek, (float)H - TOP - lip);
     const float px = g.getInternalContext().getPhysicalPixelScaleFactor(), sc = jlimit(1.0f, 2.0f, px);
-    g.drawImage(parts::coat((int)body.getWidth(), (int)body.getHeight(), sc, Colour(0xff14281f), 170.0f, 40.0f, 640.0f, 0x9A9Au), body, RectanglePlacement::stretchToFit);
+    g.drawImage(parts::coat((int)body.getWidth(), (int)body.getHeight(), sc, Colour(0xff17191b), 170.0f, 40.0f, 640.0f, 0x9A9Au), body, RectanglePlacement::stretchToFit);
     g.setColour(Colours::white.withAlpha(0.16f));
     g.fillRect(body.withHeight(1.2f));
     /* the front, falling away from the lamp */
     auto front = Rect(cheek, body.getBottom(), body.getWidth(), lip);
-    g.setGradientFill(ColourGradient(Colour(0xff172a21), 0, front.getY(), Colour(0xff08100c), 0, front.getBottom(), false));
+    g.setGradientFill(ColourGradient(Colour(0xff1b1d1f), 0, front.getY(), Colour(0xff090a0b), 0, front.getBottom(), false));
     g.fillRect(front);
     g.setColour(Colours::white.withAlpha(0.20f));
     g.fillRect(front.withHeight(1.2f));
     /* the cheeks: brushed aluminium, a few years old */
     for (int s = 0; s < 2; s++) {
         auto c = Rect(s ? (float)W - cheek : 0.0f, TOP - 4.0f, cheek, (float)H - TOP + 4.0f);
-        drawMetalCheek(g, c, s != 0, 41 + s);
+        g.drawImage(parts::coat((int)c.getWidth() * 3, (int)c.getHeight() * 3, sc / 2.0f, Colour(0xff868a8d), s ? -900.0f : 30.0f, 90.0f, s ? 2100.0f : 1560.0f, 0x51u + (uint32)s), c, RectanglePlacement::stretchToFit);
+        g.setGradientFill(s ? ColourGradient(Colours::transparentBlack, c.getX(), 0, Colours::black.withAlpha(0.42f), c.getRight(), 0, false) : ColourGradient(Colours::white.withAlpha(0.22f), c.getX(), 0, Colours::black.withAlpha(0.16f), c.getRight(), 0, false));
+        g.fillRect(c);
+        g.setColour(Colours::white.withAlpha(0.35f));
+        g.fillRect(c.withHeight(1.1f));
         g.setColour(Colours::black.withAlpha(0.8f));
         g.fillRect(Rect(s ? c.getX() : c.getRight() - 1.6f, c.getY(), 1.6f, c.getHeight()));
     }
@@ -546,7 +512,7 @@ void Panel::paintBackground(juce::Graphics &g)
     /* ---- the modules */
     for (int c = 0; c < 12; c++) {
         const Rect r(X0 + CW * (float)c + 1.6f, Y0, CW - 3.2f, Y1 - Y0);
-        box(g, r, 8.0f, 1.3f);
+        box(g, r, 11.0f, 1.2f);
         if (c < 11) {
             print(g, MODULE[c][0], cx(c), Y0 + 14, 12.5f, CW - 10, 1.0f, true);
             print(g, MODULE[c][1], cx(c), Y0 + 27.5f, 12.5f, CW - 10, 1.0f, true);
@@ -611,14 +577,11 @@ void Panel::paintBackground(juce::Graphics &g)
     line(g, {cx(5), ROW[2] + 58}, {cx(5), ROW[4] - 18});
 
     /* ---- the last module: the bird, the name, the lamp of the key, FINISH */
-    bird(g, cx(11) + 2, 158, 1.02f);
-    keepOff.push_back(Rect(CW - 6, 180).withCentre({cx(11), 180}));
-    print(g, "PAPAGEI", cx(11), 292, 25.0f, CW - 8, 1.0f, true);
-    print(g, "SYNTHESIZER", cx(11), 314, 12.5f, CW - 14, 0.9f);
-    print(g, "ONE VOICE", cx(11), 344, 11.0f, CW - 14, 0.75f);
-    print(g, "EVERYTHING", cx(11), 358, 11.0f, CW - 14, 0.75f);
-    print(g, "TALKS BACK", cx(11), 372, 11.0f, CW - 14, 0.75f);
-    print(g, "KEY", cx(11), ROW[3] - 28, 11.0f);
+    parts::headSteel(g, headAt());
+    keepOff.push_back(Rect(CW - 6, 390).withCentre({cx(11), 322}));
+    print(g, "PAPAGEI", cx(11), 87, 25.0f, CW - 10, 1.0f, true);
+    line(g, {cx(11) - 50, 104}, {cx(11) + 50, 104}, 1.0f, 0.5f);
+    print(g, "MONO SYNTHESIZER", cx(11), 116, 10.8f, CW - 14, 0.85f);
     print(g, "FINISH", cx(11), ROW[4] - 31, 11.0f);
     print(g, "OFF", cx(11), ROW[4] + 31, 11.0f, 53, 0.8f);
     /* the screws that hold the front plate */
@@ -785,7 +748,7 @@ PapageiEditor::~PapageiEditor()
     }
 }
 void PapageiEditor::setZoom() { zoom.setSections(swtd::HelpSettings::zoom() ? panel.zoomSections() : std::vector<szoom::Section>()); }
-void PapageiEditor::paint(juce::Graphics &g) { g.fillAll(juce::Colour(0xff060a08)); }
+void PapageiEditor::paint(juce::Graphics &g) { g.fillAll(juce::Colour(0xff060708)); }
 void PapageiEditor::placeHelp() { help.place(1433.5f / PapageiPanel::W, 25.0f / PapageiPanel::H, 30.0f / PapageiPanel::W); }
 void PapageiEditor::resized()
 {
