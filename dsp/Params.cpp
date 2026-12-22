@@ -35,7 +35,7 @@ const ParamDef PARAMS[NPARAM] = {
     CH("o1oct", "Audio Osc Octave", NOCT, 2, OCT1), KN("o1mix", "Audio Osc Waveform", 1000), KN("o1att", "Audio Osc Attenuator", 0), CH("o1src", "Audio Osc Source", NSRC, O1S_TRI, O1SRC),
     CH("o2oct", "Sub Osc Octave", NOCT, 3, OCT2), BI("o2pitch", "Sub Osc Pitch", 45), KN("o2mix", "Sub Osc Waveform Mix", 1000), OO("sync", "Osc Sync", 0),
     CH("o2wave", "Sub Osc Wave", 2, 0, WAVE), OO("o2env", "Sub Osc Envelope", 0), OO("o2key", "Sub Osc Key CV", 1),
-    KN("mix1", "Audio Osc Level", 750), KN("mix2", "Sub Osc Level", 0), KN("mix3", "Noise Level", 0), CH("ring", "Noise / Ring Mod", 2, 0, NOISE),
+    KN("mix1", "Audio Osc Level", 750), KN("mix2", "Sub Osc Level", 0), KN("mix3", "Noise Level", 0), CH("ring", "Ring Mod", 2, 0, NOISE),
     KN("cut", "Cutoff Frequency", 640), KN("res", "Resonance", 120), KN("fenv", "Filter Envelope Amount", 300), KN("fmod", "Filter Modulation", 0),
     OO("fkey", "Filter Key CV", 0), OO("fvel", "Filter Velocity CV", 0), KN("fatt", "Filter Attenuator", 0), CH("fsrc", "Filter Source", NSRC, FS_PULSE, FSRC),
     KN("attack", "Attack Time", 0), CH("kind", "Kind Of Envelope", 2, 0, KINDS), KN("decay", "Decay Time", 480), CH("trig", "Trigger Input", NSRC, TR_GATE, TRIG),

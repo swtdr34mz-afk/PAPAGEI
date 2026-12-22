@@ -49,7 +49,7 @@ static const swtd::ManLine kManual[] = {
     { 'P', "What goes into the filter. Turned up, it leans on it.", "" },
     { 'R', "AUDIO OSC LEVEL, SUB OSC LEVEL", "The first oscillator; the second." },
     { 'R', "NOISE LEVEL", "Noise, or the ring modulation: the switch below decides." },
-    { 'R', "NOISE / RING MOD", "Up: both oscillators multiplied. Bells and scrap metal." },
+    { 'R', "RING MOD", "Up: both oscillators multiplied. Bells and scrap metal." },
     { 'S', "Filter", "" },
     { 'P', "24 dB low-pass.", "" },
     { 'R', "CUTOFF FREQUENCY", "Dark on the left, bright on the right." },

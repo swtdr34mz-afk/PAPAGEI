@@ -23,7 +23,7 @@ M['papagei'] = manual('papagei', 'PAPAGEI',
         ['SUB OSC WAVEFORM MIX', 'Left: a square an octave below. Right: the wave itself. Middle: both.'], ['OSC SYNC', 'It starts over whenever the audio oscillator does. Then turn PITCH.'],
         ['SUB OSC WAVE', 'Up: square. Down: saw.'], ['SUB OSC ENVELOPE', 'The envelope pushes its pitch up two octaves. With SYNC: that sound.'], ['SUB OSC KEY CV', 'Off: it stays on one pitch, whatever you play.']]),
      S('AUDIO MIXER', 'Audio mixer', 'yellow', 'mixer', 'What goes into the filter. Turned up, it leans on it.', [
-        ['AUDIO OSC LEVEL, SUB OSC LEVEL', 'The first oscillator; the second.'], ['NOISE LEVEL', 'Noise, or the ring modulation: the switch below decides.'], ['NOISE / RING MOD', 'Up: both oscillators multiplied. Bells and scrap metal.']]),
+        ['AUDIO OSC LEVEL, SUB OSC LEVEL', 'The first oscillator; the second.'], ['NOISE LEVEL', 'Noise, or the ring modulation: the switch below decides.'], ['RING MOD', 'Up: both oscillators multiplied. Bells and scrap metal.']]),
      S('VOLTAGE CONTR. FILTER', 'Filter', 'green', 'filter', '24 dB low-pass.', [
         ['CUTOFF FREQUENCY', 'Dark on the left, bright on the right.'], ['RESONANCE', 'On the right it sings by itself.']]),
      S('FILTER CONTROLLER', 'Filter controller', 'green', 'fctrl', 'Everything that opens the filter for you.', [
