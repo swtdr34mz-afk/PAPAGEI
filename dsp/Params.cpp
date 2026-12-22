@@ -92,6 +92,7 @@ void paramText(int p, int v, char *out, int len, const int16_t *all)
     case P_CUT: hz(cutoffHz(k)); return;
     case P_BEND: std::snprintf(out, n, "+-%d", v); return;
     case P_O2PITCH: {
+        if (all && all[P_O2OCT] == 0) { hz(2.0f * std::exp2((float)v * 0.008f)); return; }   /* (SUB: its speed, at middle C) */
         const float s = pitchSemis(v);
         if (std::fabs(s) < 1.0f) std::snprintf(out, n, "%+.0f ct", (double)(s * 100));
         else std::snprintf(out, n, "%+.2f st", (double)s);

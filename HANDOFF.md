@@ -6,7 +6,7 @@
 - Engine (dsp/): Verschaltung in Engine.cpp, Oszillatoren in Voice.h (aus AR5CH/PROBLEM 6). Sync nach dem Handbuch: der Audio/Sub-Oszillator
   folgt dem Audio-Oszillator.
 - Klang, zweiter Anlauf (22.12.2026): Circuit.h loest die Gleichung der Transistor-Kaskade (Quellen: AMSynths zu PPG 1020/303: Kaskade nach
-  Minimoog-Art, drei CA3086, Quellen ohne Puffer direkt ins Filter, Resonanz kostet Pegel). Filter und VCA laufen vierfach, Paare leicht
+  Minimoog-Art, drei CA3086, Quellen ohne Puffer direkt ins Filter, Resonanz kostet Pegel). Filter und VCA laufen vierfach (ab 88,2 kHz zweifach, ab 176,4 einfach), Paare leicht
   ungleich (gerade Obertoene), Koppelkondensatoren, Drift/Flattern/Oktavfehler am VCM-Regler, beide VCOs beeinflussen sich ueber die
   Versorgung. Test 3b haelt das Filter gegen die exakte Loesung (unter -45 dB Abweichung). Bauteilwerte des Originals sind nicht bekannt:
   Aussteuerung, Rueckkopplungs-Kondensator und Streuung sind gesetzt, nicht gemessen.

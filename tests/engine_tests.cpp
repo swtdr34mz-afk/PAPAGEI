@@ -256,6 +256,65 @@ int main(int argc, char **argv)
         e.host(false, 0, 120);
         CHECK(rms(play(e, 2.0f).L, 1.5f, 2.0f) < 1e-3f, "the song stops, HOLD lets go");
     }
+    /* 6b: found by a second pair of eyes */
+    {
+        auto step = [](const std::vector<float> &x) { float m = 0; for (size_t i = 1; i < x.size(); i++) m = std::max(m, std::fabs(x[i] - x[i - 1])); return m; };
+        /* the song stops while the key is still down, its note off comes after: HOLD keeps nothing */
+        fresh(e, with(open(), {{P_HOLD, 1}}));
+        e.host(true, 0, 120);
+        e.noteOn(1, 60, 0.8f);
+        play(e, 0.3f);
+        e.host(false, 0, 120);
+        play(e, 0.01f);
+        e.noteOff(1, 60);
+        CHECK(rms(play(e, 3.0f).L, 2.5f, 3.0f) < 1e-3f, "HOLD hangs when the song stops before the note off");
+        e.noteOn(1, 60, 0.8f);
+        e.noteOff(1, 60);
+        CHECK(rms(play(e, 1.0f).L, 0.5f, 1.0f) > 0.05f, "and holds again after it");
+        /* every switch, turned while a dark note sounds: no click */
+        Program dark = with(open(), {{P_O1MIX, 0}, {P_CUT, 450}, {P_MIX1, 400}, {P_MIX2, 0}, {P_MFREQ, 300}});
+        for (int p : {P_ACTL, P_ASIG, P_OSRC, P_O1SRC, P_FSRC, P_MON, P_RING, P_FKEY, P_FVEL, P_O2SRC, P_KIND, P_O2WAVE})
+            for (int c : {VC_SUSTAIN, VC_TRI}) for (int v = 1; v <= PARAMS[p].hi || v == 1; v++) {
+                if (p == P_ASIG && v == VS_NOISE) continue;
+                if (p == P_ASIG && v == VS_AUDSUB) continue;                /* (a saw: its own edges) */
+                fresh(e, with(dark, {{P_ACTL, c}, {P_O2LVL, p == P_O2SRC ? 300 : 0}, {P_O2SRC, O2_AUDIO}}));
+                e.noteOn(1, 48, 0.8f);
+                play(e, 0.5f);
+                if (p == P_O2SRC && v != O2_VCA) continue;
+                e.setParam(p, p == P_MON ? 0 : v);
+                const float s = step(play(e, 0.1f).L);
+                CHECK(s < 0.05f, "%s to %d clicks: %.3f", PARAMS[p].name, v, (double)s);
+            }
+        /* what is turned in silence holds from the first sample; no old echo comes back */
+        fresh(e, open()).noteOn(1, 60, 0.8f);
+        play(e, 0.3f);
+        e.noteOff(1, 60);
+        play(e, 8.0f);
+        e.setParam(P_VOL, 0);
+        e.noteOn(1, 60, 0.8f);
+        CHECK(play(e, 0.2f).peak < 1e-4f, "LEVEL turned down in silence: a blip");
+        fresh(e, with(open(), {{P_EMIX, 700}, {P_EREP, 800}, {P_VOL, 0}})).noteOn(1, 60, 0.8f);
+        play(e, 0.3f);
+        e.noteOff(1, 60);
+        play(e, 90.0f);
+        e.setParam(P_VOL, 720);
+        CHECK(play(e, 3.0f).peak < 1e-3f, "an old echo comes back");
+        /* HALL SIZE jumps while it rings */
+        fresh(e, with(open(), {{P_HMIX, 800}, {P_HSIZE, 450}})).noteOn(1, 48, 0.8f);
+        play(e, 0.5f);
+        e.noteOff(1, 48);
+        play(e, 0.8f);
+        const float calm = step(play(e, 0.2f).L);
+        e.setParam(P_HSIZE, 900);
+        CHECK(step(play(e, 0.2f).L) < 1.5f * calm + 0.002f, "HALL SIZE crackles");
+        /* ATTACK and DECAY take the time the display says */
+        for (int a : {600, 850}) {
+            fresh(e, with(open(), {{P_KIND, 1}, {P_ATTACK, a}})).noteOn(1, 60, 0.8f);
+            float t = 0;
+            do { play(e, 0.002f, 96); t += 0.002f; } while (e.envLed() < 0.9999f && t < 20);
+            CHECK(std::fabs(t / attackSeconds((float)a * 0.001f) - 1.0f) < 0.03f, "ATTACK %d: %.3f s, the display says %.3f", a, (double)t, (double)attackSeconds((float)a * 0.001f));
+        }
+    }
     /* 7: the programs: loud enough, not too loud, no fizz, an end, the same at any block size */
     for (int i = 0; i < NFACTORY; i++) {
         e.prepare(SR);

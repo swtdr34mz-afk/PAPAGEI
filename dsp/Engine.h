@@ -6,7 +6,7 @@
  *   AUDIO OSC   triangle to saw; AUDIO/SUB OSC square or saw with a square sub an octave under it, an octave switch whose
  *               first position (SUB) makes it a slow modulator, hard sync to the audio oscillator
  *   MIXER       the two and noise - or their ring modulation (at twice the rate)
- *   VCF         a transistor ladder, its equation solved at four times the rate (Circuit.h); it sings at the top
+ *   VCF         a transistor ladder, its equation solved at up to four times the rate (Circuit.h); it sings at the top
  *   ENVELOPE    attack / decay, or held while the key is; fired by the key, the mod osc or the sub oscillator
  *   VCA         its own decay after the key; opened by that, the envelope or the mod osc; fed by the filter or any source
  *   sources     every attenuator runs at the audio rate

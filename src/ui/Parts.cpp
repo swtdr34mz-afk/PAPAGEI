@@ -24,7 +24,7 @@ Image knob(float d, Colour metal, float angle, uint32 seed, float scale)
     const float mid = size * 0.5f, inv = 1.0f / scale, aa = 0.75f * inv;
     const float two = MathConstants<float>::twoPi;
     const float off = (hash(1, 2, seed) - 0.5f) * 0.05f;                    /* (no pointer printed quite straight) */
-    const float wear = hash(3, 4, seed), lamp = -2.35f;                     /* (the lamp: up to the left) */
+    const float wear = hash(3, 4, seed), lamp = -2.35f, spin = (hash(21, 4, seed) - 0.5f) * 0.42f, spin2 = 1.12f + (hash(22, 4, seed) - 0.5f) * 0.5f, tone = 0.92f + 0.14f * hash(23, 4, seed);                     /* (the lamp: up to the left) */
     const float tr = metal.getFloatRed(), tg = metal.getFloatGreen(), tb = metal.getFloatBlue();
     const bool bright = true, pointer = true;
     const float N = 40.0f, capR = R * 0.68f, turn = angle + off;
@@ -64,7 +64,7 @@ Image knob(float d, Colour metal, float angle, uint32 seed, float scale)
                 /* the cap: spun metal - the lamp drawn out into rays across its grooves */
                 const float cap = 1.0f - ss(capR - aa, capR + aa, r);
                 if (cap > 0.0f) {
-                    const float a = th - lamp, c1 = std::fabs(std::cos(a)), c2 = std::fabs(std::cos(a - 1.12f)), c3 = std::fabs(std::cos(a + 0.62f));
+                    const float a = th - lamp - spin, c1 = std::fabs(std::cos(a)), c2 = std::fabs(std::cos(a - spin2)), c3 = std::fabs(std::cos(a + 0.62f));
                     const float ray = std::pow(c1, 9.0f) + 0.55f * std::pow(c2, 16.0f) + 0.35f * std::pow(c3, 26.0f);
                     const float groove = 0.5f + 0.5f * hash((int)(r * 9.0f), 11, seed), fine = noise1(th * 38.0f + 300.0f, seed + 9u);
                     float m = bright ? 0.40f + 0.44f * ray + 0.05f * (groove - 0.5f) + 0.06f * (fine - 0.5f) : 0.030f + 0.34f * ray * (0.75f + 0.5f * (fine - 0.5f)) + 0.012f * groove;
@@ -73,9 +73,14 @@ Image knob(float d, Colour metal, float angle, uint32 seed, float scale)
                     const float ux = x * ca + y * sa, uy = -x * sa + y * ca;
                     const float tx = (hash(5, 6, seed) - 0.5f) * capR, ty = (hash(6, 7, seed) - 0.5f) * capR;
                     const float smear = std::exp(-((ux - tx) * (ux - tx) + (uy - ty) * (uy - ty) * 1.8f) / (capR * capR * 0.16f));
-                    m *= 1.0f - 0.10f * smear * (0.4f + wear);
+                    m *= tone * (1.0f - 0.26f * smear * (0.35f + wear));
+                    /* the lacquer rubbed off at the rim where fingers turn it, dirt where they do not */
+                    const float rim = ss(capR * 0.72f, capR * 0.96f, r), hand = noise1(loc * 2.2f + 40.0f, seed + 13u);
+                    m += rim * (0.13f * wear * ss(0.55f, 0.95f, hand) - 0.16f * ss(0.60f, 0.98f, 1.0f - hand));
                     const float sa2 = hash(8, 9, seed) * two, sd = ux * std::cos(sa2) + uy * std::sin(sa2) - ty * 0.6f, sl = -ux * std::sin(sa2) + uy * std::cos(sa2);
-                    if (wear > 0.45f && std::fabs(sl) < capR * 0.35f) m += 0.10f * std::exp(-sd * sd * 60.0f) * (1.0f - std::fabs(sl) / (capR * 0.35f));
+                    if (wear > 0.30f && std::fabs(sl) < capR * 0.55f) m += 0.24f * std::exp(-sd * sd * 26.0f) * (1.0f - std::fabs(sl) / (capR * 0.55f));
+                    const float sb = hash(18, 9, seed) * two, s2 = ux * std::cos(sb) + uy * std::sin(sb) + tx, l2 = -ux * std::sin(sb) + uy * std::cos(sb) - ty;
+                    if (std::fabs(l2) < capR * 0.28f) m -= 0.15f * std::exp(-s2 * s2 * 30.0f) * (1.0f - std::fabs(l2) / (capR * 0.28f));
                     const float bev = ss(capR * 0.90f, capR * 0.97f, r);
                     m += bev * (bright ? 0.30f : 0.22f) * std::cos(a) + (bright ? 0.0f : 0.02f);
                     m = jlimit(0.0f, 1.0f, m);

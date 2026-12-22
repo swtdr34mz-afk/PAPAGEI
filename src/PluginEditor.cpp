@@ -34,7 +34,7 @@ const Colour STEEL(0xffd6d9da), RED(0xffd8503a), YELLOW(0xffdfae3c), BLUE(0xff4a
 juce::String text(Proc &P, int p)
 {
     int16_t all[NPARAM] = {};
-    all[P_MSYNC] = (int16_t)P.value(P_MSYNC);
+    for (int i : {P_MSYNC, P_O2OCT}) all[i] = (int16_t)P.value(i);
     char t[40];
     paramText(p, P.value(p), t, sizeof t, all);
     return juce::String(t).replace("+-", juce::String::fromUTF8("\xc2\xb1"));
@@ -116,11 +116,11 @@ public:
         send(startT + dy / (way == DIAL ? 240.0f : 110.0f) * (e.mods.isShiftDown() ? 0.2f : 1.0f));
         if (idx >= 0) panel.touch(idx);
     }
-    void mouseUp(const juce::MouseEvent &e) override
+    void mouseUp(const juce::MouseEvent &) override
     {
         if (!right) {
             /* (a switch: a click goes to the position it is on, on the knob itself one further) */
-            if (!moved && way != DIAL && e.getNumberOfClicks() < 2) {
+            if (!moved && way != DIAL) {
                 const int n = q->getNumSteps(), v = (int)std::lround(q->getValue() * (float)(n - 1));
                 send((float)((v + 1) % n) / (float)(n - 1));
             }
@@ -134,8 +134,8 @@ public:
         if (!n) return;
         const int steps = q->getNumSteps();
         const float unit = way == DIAL && (steps > 200 || steps < 2) ? (e.mods.isShiftDown() ? 0.002f : 0.01f) : 1.0f / (float)juce::jmax(1, juce::jmin(steps, 101) - 1);
-        send(q->getValue() + (float)n * unit);
         swtd::gestureTouch(this, q);
+        send(q->getValue() + (float)n * unit);
         if (idx >= 0) panel.touch(idx);
     }
     void mouseDoubleClick(const juce::MouseEvent &e) override
@@ -395,8 +395,8 @@ void Panel::build()
     /* the lamps */
     put(add<Lamp>([this] { return proc.triLed.load(); }), Lamp::boundsAt(cx(0) - TW, ROW[3]));
     put(add<Lamp>([this] { return proc.pulseLed.load(); }), Lamp::boundsAt(cx(0) + TW, ROW[3]));
-    put(add<Lamp>([this] { return proc.envLed.load(); }), Lamp::boundsAt(cx(7), ROW[3] - 14.0f));
-    put(add<Lamp>([this] { return proc.gateLed.load() ? 1.0f : 0.0f; }), Lamp::boundsAt(cx(11), ROW[3] + 6.0f));
+    put(add<Lamp>([this] { return proc.envLed.load(); }), Lamp::boundsAt(cx(7), ROW[3]));
+    put(add<Lamp>([this] { return proc.gateLed.load() ? 1.0f : 0.0f; }), Lamp::boundsAt(cx(11), ROW[3]));
 
     auto top = [&](const char *t, float x, float w, std::function<void()> fn) {
         auto *b = add<TopKey>(t, std::move(fn));
@@ -501,6 +501,14 @@ static void bird(juce::Graphics &g, float x, float y, float s)
     cab.startNewSubPath(36, 42.5f);
     cab.cubicTo(50, 42.5f, 48, 58, 46, 70);
     g.strokePath(cab, juce::PathStrokeType(3.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    {   /* ink that is gone: pinholes and flakes, down to the lacquer */
+        juce::Random q(0x5EED);
+        for (int i = 0; i < 90; i++) {
+            const float fx = -26 + q.nextFloat() * 62, fy = -46 + q.nextFloat() * 140, d = 0.4f + 1.3f * q.nextFloat() * q.nextFloat();
+            g.setColour(Colour(0xff13261d).withAlpha(0.55f + 0.4f * q.nextFloat()));
+            g.fillEllipse(fx, fy, d * (0.7f + 0.9f * q.nextFloat()), d);
+        }
+    }
     /* the feet */
     g.setColour(ink);
     for (float f : {3.0f, 8.0f, 13.0f}) g.fillRoundedRectangle(f, 34.5f, 3.2f, 8.0f, 1.6f);
@@ -553,7 +561,7 @@ void Panel::paintBackground(juce::Graphics &g)
     print(g, "VCM", cx(10), ROW[2] - 50, 11.5f);
     for (int c = 2; c < 4; c++) {
         static const char *const N[2][5] = {{"0", "+1", "+2", "+3", "+4"}, {"SUB", "0", "+1", "+2", "+3"}};
-        print(g, "OCTAVE RANGE", cx(c), ROW[0] - 52, 11.5f);
+        print(g, "OCTAVE RANGE", cx(c), ROW[0] - 50, 11.5f);
         for (int i = 0; i < 5; i++) {
             const float a = octAngle((float)i);
             const Pt m(cx(c), ROW[0]), t = polar(m, a, KD * 0.5f + (i == 0 && c == 3 ? 21.0f : 17.0f));
@@ -565,9 +573,9 @@ void Panel::paintBackground(juce::Graphics &g)
         const Pt m(cx(s.col), s.y);
         for (int i = 0; i < 4; i++) {
             const float a = srcAngle((float)i);
-            line(g, polar(m, a, KD * 0.5f + 4.0f), polar(m, a, KD * 0.5f + 9.0f), 1.3f, 0.85f);
             const bool left = i < 2, outer = i == 0 || i == 3;
-            print(g, s.pos[i], m.x + (left ? -1.0f : 1.0f) * (outer ? 31.5f : 26.0f), m.y + (outer ? 33.0f : 46.0f), 10.5f, outer ? 46 : 49, 0.95f);
+            line(g, polar(m, a, KD * 0.5f + 3.0f), polar(m, a, KD * 0.5f + (outer ? 8.5f : 5.8f)), 1.3f, 0.85f);
+            print(g, s.pos[i], m.x + (left ? -1.0f : 1.0f) * (outer ? 31.5f : 26.0f), m.y + (outer ? 34.5f : 47.0f), 10.5f, outer ? 46 : 49, 0.95f);
         }
         if (s.name[0]) print(g, s.name, m.x, m.y - 32, 11.5f);
         else line(g, {m.x, s.y - KD * 0.5f - 5.0f}, {m.x, ROW[3] + KD * 0.5f + 6.0f});            /* (from its attenuator) */
@@ -595,7 +603,7 @@ void Panel::paintBackground(juce::Graphics &g)
     print(g, "KIND OF ENVELOPE", cx(7), ROW[1] - 30, 11.0f, 104);
     wave(g, cx(7) - 38, ROW[1], 4);
     wave(g, cx(7) + 38, ROW[1], 5);
-    print(g, "ENVELOPE", cx(7), ROW[3] - 38, 11.0f);
+    print(g, "ENVELOPE", cx(7), ROW[3] - 28, 11.0f);
     /* where the signal goes */
     print(g, "TO THE FILTER", cx(4), ROW[4] - 8, 11.0f);
     line(g, {cx(4), ROW[3] + 42}, {cx(4), ROW[4] - 18});
@@ -610,7 +618,7 @@ void Panel::paintBackground(juce::Graphics &g)
     print(g, "ONE VOICE", cx(11), 344, 11.0f, CW - 14, 0.75f);
     print(g, "EVERYTHING", cx(11), 358, 11.0f, CW - 14, 0.75f);
     print(g, "TALKS BACK", cx(11), 372, 11.0f, CW - 14, 0.75f);
-    print(g, "KEY", cx(11), ROW[3] - 20, 11.5f);
+    print(g, "KEY", cx(11), ROW[3] - 28, 11.0f);
     print(g, "FINISH", cx(11), ROW[4] - 31, 11.0f);
     print(g, "OFF", cx(11), ROW[4] + 31, 11.0f, 53, 0.8f);
     /* the screws that hold the front plate */
@@ -778,7 +786,7 @@ PapageiEditor::~PapageiEditor()
 }
 void PapageiEditor::setZoom() { zoom.setSections(swtd::HelpSettings::zoom() ? panel.zoomSections() : std::vector<szoom::Section>()); }
 void PapageiEditor::paint(juce::Graphics &g) { g.fillAll(juce::Colour(0xff060a08)); }
-void PapageiEditor::placeHelp() { help.place(1425.0f / PapageiPanel::W, 25.0f / PapageiPanel::H, 30.0f / PapageiPanel::W); }
+void PapageiEditor::placeHelp() { help.place(1433.5f / PapageiPanel::W, 25.0f / PapageiPanel::H, 30.0f / PapageiPanel::W); }
 void PapageiEditor::resized()
 {
     if (welcomeCard != nullptr) welcomeCard->setBounds(getLocalBounds());

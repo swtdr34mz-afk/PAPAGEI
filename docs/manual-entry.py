@@ -11,11 +11,11 @@ M['papagei'] = manual('papagei', 'PAPAGEI',
         ['PANIC', 'Everything off, at once.'], ['PHONE', 'Your phone as a remote: scan the code.']]),
      S('MODULATION OSCILLATOR', 'Modulation oscillator', 'cyan', 'mod', 'The slow one. It makes a triangle and a pulse at the same time, and both go everywhere.', [
         ['MOD OSC FREQUENCY', 'From one swing in twenty seconds to a growl. With SYNC in notes.'], ['MOD OSC PULSEWIDTH', 'How long the pulse stays up.'],
-        ['MOD OSC ON', 'Off: it stands still and moves nothing.'], ['MOD OSC SYNC', 'In time with the song. Every new note starts it over.']]),
+        ['MOD OSC ON', 'Off: it stands still and moves nothing.'], ['MOD OSC SYNC', 'In time with the song. Every new note starts it over, a bound one with LEGATO doesn\'t.']]),
      S('OSCILLATOR CONTROLLER', 'Oscillator controller', 'orange', 'ctrl', 'What it does, it does to both oscillators.', [
         ['TUNE', 'Up to two semitones either way.'], ['GLIDE', 'Slides from note to note, fast at first, then slower, like a capacitor does.'], ['OSC MODULATION', 'Vibrato from the triangle.'],
         ['OSC ATTENUATOR', 'How far the source under it bends both oscillators.'], ['OSC SOURCE', 'What bends them: the pulse, noise, the envelope or the audio/sub oscillator.']]),
-     S('AUDIO OSCILLATOR', 'Audio oscillator', 'red', 'audio', 'The first oscillator. Always audible, always on the keys.', [
+     S('AUDIO OSCILLATOR', 'Audio oscillator', 'red', 'audio', 'The first oscillator. It always follows the keys.', [
         ['AUDIO OSC OCTAVE', 'Five octaves. +2 is where you play.'], ['AUDIO OSC WAVEFORM', 'Triangle on the left, saw on the right, everything between.'],
         ['AUDIO OSC ATTENUATOR', 'How far its own source bends it.'], ['AUDIO OSC SOURCE', 'The triangle, the audio/sub oscillator (FM), the envelope or noise.']]),
      S('AUDIO/SUBAUDIO OSCILLATOR', 'Audio/subaudio oscillator', 'red', 'sub', 'The second oscillator, or a second modulator, depending on the first switch.', [
