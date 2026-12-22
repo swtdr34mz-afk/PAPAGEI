@@ -72,6 +72,7 @@ juce_add_binary_data(PapageiData SOURCES
     fonts/ChakraPetch-Bold.ttf
     fonts/AnonymousPro-Bold.ttf
     res/swtdr34mz-tag.png
+    res/toggle.png
     )
 
 target_sources(Papagei PRIVATE

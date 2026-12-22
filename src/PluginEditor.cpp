@@ -182,14 +182,13 @@ class Switch : public juce::Component, public Panel::Live
 {
 public:
     Switch(Panel &pn, juce::RangedAudioParameter *param, int index, bool across, juce::uint32 s) : panel(pn), q(param), idx(index), flat(across), seed(s) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
-    static Rect boundsAt(float x, float y) { return Rect(44, 52).withCentre({x, y}); }
+    static Rect boundsAt(float x, float y) { return Rect(52, 52).withCentre({x, y}); }
     bool hitTest(int x, int y) override { return Pt((float)x, (float)y).getDistanceFrom(getLocalBounds().toFloat().getCentre()) <= 19.0f; }
     void paint(juce::Graphics &g) override
     {
-        const auto c = getLocalBounds().toFloat().getCentre();
-        toggle::toggleMount(g, c, 9.2f, seed);
-        const float w = (float)(seed % 7u) * 0.02f - 0.06f, s = on ? 1.0f : -1.0f;      /* (none leans quite like the next) */
-        toggle::toggleBat(g, c, flat ? Pt(0.92f * s, w - 0.10f) : Pt(w, -0.92f * s), 17.5f, seed);
+        const int px = juce::jlimit(26, 208, juce::roundToInt(52.0f * g.getInternalContext().getPhysicalPixelScaleFactor())), way = flat ? (on ? 3 : 2) : (on ? 0 : 1);
+        if (!img.isValid() || img.getWidth() != px || way != shown) { img = toggle::cell(way, (int)(seed % 4u), px); shown = way; }
+        g.drawImage(img, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
     }
     void poll() override { const bool v = q->getValue() > 0.5f; if (v != on) { on = v; repaint(); } }
     void mouseDown(const juce::MouseEvent &e) override
@@ -209,6 +208,8 @@ private:
     const int idx;
     const bool flat;
     const juce::uint32 seed;
+    juce::Image img;
+    int shown = -1;
     bool on = false;
 };
 
