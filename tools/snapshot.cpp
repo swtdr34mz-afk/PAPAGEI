@@ -173,6 +173,30 @@ static int standardTest()
         for (int i = 0; i < 12; i++) { std::unique_ptr<juce::AudioProcessorEditor> ed(q->createEditor()); run(*q, 3, note(48 + i, i % 2 == 0)); }
         ok(true, "twelve windows opened and closed: " + juce::String((juce::Time::getMillisecondCounterHiRes() - t0) / 12.0, 0) + " ms each");
     }
+    {   /* the light wanders through its colours: held, then drifting, round and round, and cheap to paint */
+        int still = 0; float jump = 0.0f; bool grey = false;
+        for (int i = 0; i < 540; i++) {
+            const auto c = parts::glowAt(i / 30.0), d = parts::glowAt((i + 1) / 30.0);
+            still += c == d;
+            jump = juce::jmax(jump, std::abs(c.getFloatRed() - d.getFloatRed()), std::abs(c.getFloatGreen() - d.getFloatGreen()), std::abs(c.getFloatBlue() - d.getFloatBlue()));
+            grey = grey || c.getSaturation() < 0.45f;
+        }
+        ok(parts::glowAt(0.0) == parts::glowAt(parts::GLOW_ROUND) && still > 400 && jump < 0.15f && !grey, "the light's colours: held " + juce::String(still) + "/540, largest step " + juce::String(jump, 3));
+        auto q = make();
+        std::unique_ptr<juce::AudioProcessorEditor> ed(q->createEditor());
+        ed->setSize(PapageiPanel::W, PapageiPanel::H);
+        std::vector<juce::Component *> all;
+        collect(*ed, all);
+        for (auto *c : all) if (c->getWidth() > 90 && c->getHeight() > 340 && c->getWidth() < 200) {
+            const auto r = ed->getLocalArea(c, c->getLocalBounds());
+            ed->createComponentSnapshot(r, true, 1.0f);
+            const double t0 = juce::Time::getMillisecondCounterHiRes();
+            for (int i = 0; i < 20; i++) ed->createComponentSnapshot(r, true, 1.0f);
+            const double ms = (juce::Time::getMillisecondCounterHiRes() - t0) / 20.0;
+            ok(ms < 25.0, "painting the bird: " + juce::String(ms, 1) + " ms");
+            std::printf("bird %.1f ms, held %d/540, step %.3f\n", ms, still, jump);
+        }
+    }
     std::printf(bad ? "%d FAILED\n" : "the plugin standard: all passed\n", bad);
     return bad ? 1 : 0;
 }
@@ -195,6 +219,19 @@ int main(int argc, char **argv)
     std::vector<juce::Component *> all;
     collect(*ed, all);
     for (auto *c : all) for (int q = 0; q < 12; q++) dynamic_cast<PapageiPanel::Live *>(c)->poll();
+    if (auto *n = std::getenv("PAPAGEI_FILM")) {                            /* one round of the light, n pictures: out-000.png ... */
+        const int N = std::atoi(n);
+        for (int i = 0; i < N; i++) {
+            parts::GLOW = parts::glowAt(parts::GLOW_ROUND * i / N);
+            for (auto *c : all) dynamic_cast<PapageiPanel::Live *>(c)->poll();
+            auto im = ed->createComponentSnapshot(ed->getLocalBounds(), true, scale);
+            juce::File fi = juce::File::getCurrentWorkingDirectory().getChildFile(out + "-" + juce::String(i).paddedLeft('0', 3) + ".png");
+            fi.deleteFile();
+            juce::FileOutputStream o(fi);
+            juce::PNGImageFormat().writeImageToStream(im, o);
+        }
+        return 0;
+    }
     auto img = ed->createComponentSnapshot(ed->getLocalBounds(), true, scale);
     juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(out);
     f.deleteFile();

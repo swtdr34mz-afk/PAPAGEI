@@ -125,6 +125,22 @@ void lamp(Graphics &g, Point<float> c, float r, float on)
     g.fillEllipse(c.x - r * 0.55f, c.y - r * 0.62f, r * 0.55f, r * 0.38f);
 }
 
+Colour glowAt(double seconds)
+{
+    static const uint32 way[3][5] = {{0xff2cf5c0, 0xff25c4f4, 0xff5a86ff, 0xffb14dff, 0xffff2e88},
+                                     {0xffff2e88, 0xffff3f6a, 0xffff5a4c, 0xffff7e38, 0xffffa22e},
+                                     {0xffffa22e, 0xfff0c832, 0xffc2e648, 0xff78f080, 0xff2cf5c0}};
+    constexpr double third = GLOW_ROUND / 3.0, hold = 3.4;
+    /* (fifteen steps a second are plenty for a drift this slow; while a colour is held nothing is painted at all) */
+    double t = std::floor(seconds * 15.0) / 15.0;
+    t -= GLOW_ROUND * std::floor(t / GLOW_ROUND);
+    const int leg = jlimit(0, 2, (int)(t / third));
+    double x = jlimit(0.0, 1.0, (t - leg * third - hold) / (third - hold));
+    x = x * x * (3.0 - 2.0 * x) * 4.0;
+    const int i = jmin(3, (int)x);
+    return Colour(way[leg][i]).interpolatedWith(Colour(way[leg][i + 1]), (float)(x - i));
+}
+
 /* ------------------------------------------------------------------- the emblem --- */
 namespace
 {

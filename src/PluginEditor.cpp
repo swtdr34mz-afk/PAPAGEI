@@ -222,11 +222,14 @@ public:
         const float v = juce::jlimit(0.0f, 1.0f, level()), to = shown + (v - shown) * (v > shown ? 0.8f : 0.4f);
         if (std::abs(to - shown) > 0.012f) { shown = to; repaint(); }
         else if (shown != v && std::abs(v - shown) < 0.05f) { shown = v; repaint(); }
+        else if (tint != GLOW) repaint();
+        tint = GLOW;
     }
 
 private:
     std::function<float()> level;
     float shown = 0.0f;
+    juce::Colour tint;
 };
 
 /* the emblem's light: its eye wakes with the key and falls with the amplifier */
@@ -241,11 +244,14 @@ public:
         const float v = juce::jlimit(0.0f, 1.0f, level()), to = shown + (v - shown) * (v > shown ? 0.8f : 0.35f);
         if (std::abs(to - shown) > 0.012f) { shown = to; repaint(); }
         else if (shown != v && std::abs(v - shown) < 0.05f) { shown = v; repaint(); }
+        else if (tint != GLOW) repaint();
+        tint = GLOW;
     }
 
 private:
     std::function<float()> level;
     float shown = 0.0f;
+    juce::Colour tint;
 };
 
 /* ------------------------------------------------------------- the top edge's buttons --- */
@@ -256,7 +262,7 @@ public:
     void paint(juce::Graphics &g) override
     {
         auto r = getLocalBounds().toFloat().reduced(1.5f);
-        g.setColour(on ? Colour(0xff0c2620) : Colour(0xff16181a));
+        g.setColour(on ? GLOW.withMultipliedBrightness(0.16f) : Colour(0xff16181a));
         g.fillRoundedRectangle(r, 4.0f);
         g.setColour(on ? GLOW.withAlpha(0.85f) : juce::Colours::white.withAlpha(isMouseOver() ? 0.40f : 0.20f));
         g.drawRoundedRectangle(r, 4.0f, on ? 1.4f : 1.0f);
@@ -268,13 +274,15 @@ public:
     {
         const bool v = lit && lit();
         auto t = label ? label() : juce::String();
-        if (v != on || t != shown) { on = v; shown = t; repaint(); }
+        if (v != on || t != shown || (on && tint != GLOW)) { on = v; shown = t; repaint(); }
+        tint = GLOW;
     }
     void mouseDown(const juce::MouseEvent &e) override { if (!e.mods.isPopupMenu() && click) click(); }
     swtd::Found tip() const { swtd::Found f; f.label = tipLabel.isNotEmpty() ? tipLabel : name; return f; }
     juce::String name, tipLabel;
     std::function<void()> click;
     std::function<bool()> lit;
+    juce::Colour tint;
     std::function<juce::String()> label;
 
 private:
@@ -334,6 +342,7 @@ Panel::PapageiPanel(PapageiProcessor &p) : proc(p)
     rvui::setTheme(9);
     setLookAndFeel(&look);
     build();
+    GLOW = parts::glowAt((double)juce::Time::currentTimeMillis() * 0.001);  /* (the clock's: every open PAPAGEI in step) */
     for (auto *l : live) l->poll();
     startTimerHz(30);
 }
@@ -685,6 +694,7 @@ void Panel::paint(juce::Graphics &g)
 }
 void Panel::timerCallback()
 {
+    GLOW = parts::glowAt((double)juce::Time::currentTimeMillis() * 0.001);  /* (the clock's: every open PAPAGEI in step) */
     for (auto *l : live) l->poll();
     if (const int i = watch.poll(proc); i >= 0 && isShowing()) {          /* (a controller or the host moved one: into the display) */
         auto *moved = proc.getParameters()[i];

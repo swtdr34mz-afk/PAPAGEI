@@ -14,7 +14,8 @@
   ein angezerrter Weg am Filter vorbei, der mit der Taste oeffnet.
 - GUI (src/PluginEditor.cpp, src/ui/Parts.cpp, src/ui/Toggle.cpp aus HERRIN): zwoelf Module, 1520 x 730, Anordnung wie das Original,
   schwarz mit Alu-Seiten, Silberkappen (Schalter dunkler), Schrift Chakra Petch, ein Ara aus gefaltetem Stahl als Emblem
-  (Parts.cpp headSteel/headLight): Auge und Fugen leuchten mit dem VCA. Eine Leuchtfarbe: parts::GLOW.
+  (Parts.cpp headSteel/headLight): Auge und Fugen leuchten mit dem VCA. Alles leuchtet immer in derselben Farbe (parts::GLOW), die in 18 s von Mint
+  ueber Magenta und Bernstein zurueck wandert (parts::glowAt, gestellt in Panel::timerCallback).
 - Tooltips und Manual: docs/manual-entry.py (Werkzeuge: tools/manuals der Homepage).
 
 ## Offen
