@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.1
 - Fix: the echo no longer chirps when its TIME is thrown from one end to the other, and the first echo after a program change is in tune at once. <!-- no-announce -->
 
 ## 1.0
