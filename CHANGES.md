@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.2
 - The toggle switches are new: modelled as real metal, the lever leaning out of its bushing towards you, with its shadow on the panel (the old ones looked cut off and stuck on when they pointed up)
 
 ## 1.1
