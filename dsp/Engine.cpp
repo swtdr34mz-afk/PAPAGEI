@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PAPAGEI) */
 #include "Engine.h"
+#include "Circuit.h"
 #include "Finish.h"
 #include "Voice.h"
 #include "swtd_vcm.h"
@@ -27,12 +28,12 @@ struct Env {
     {
         switch (st) {
         case ATT:
-            v += (1.3f - v) * kA;
+            v += (1.5f - v) * kA;
             if (v >= 1.0f) { v = 1.0f; st = sustain ? HOLD : DEC; }
             if (!in && sustain) st = DEC;                                 /* (let go on the way up) */
             break;
         case HOLD: if (!in || !sustain) st = DEC; break;
-        case DEC: v -= v * kD; if (v < 1e-4f) { v = 0.0f; st = IDLE; } break;
+        case DEC: v -= (v + 0.018f) * kD; if (v <= 0.0f) { v = 0.0f; st = IDLE; } break;   /* (the transistor lets go before zero) */
         default: break;
         }
         return v;
@@ -46,13 +47,15 @@ struct Engine::Impl {
     BlRing subR{};
     float subS = 1.0f, y1 = 0, y2 = 0;                                    /* (the sub's side; the oscillators' last values: they modulate) */
     Env fe, ae;
-    Ladder lp;
-    HalfBand hb, ra, rb;
+    Ladder4 lp;
+    HalfBand up1, up2a, dn1, dn2a, ra, rb;
+    Coupler c1, c2, c3, cv;
+    Pink pink;
+    Wander w1, w2, wc, f1, f2;                                            /* (both oscillators' and the cutoff's drift; the flutter on top) */
+    float an = 1.0f, jit1 = 0, jit2 = 0, wcWas = -1.0f, xWas = 0, ctWas = 0;
     bool gate = false;
     int note = 60;
-    float vel = 0.8f, velSm = 0.8f, pitch = 60.0f, topS = 0, bodyS = 0, nzS = 0;
-    float dr1 = 0, dr2 = 0, dw1 = 0, dw2 = 0;
-    int drN = 0;
+    float vel = 0.8f, velSm = 0.8f, pitch = 60.0f, nzS = 0;
     uint32_t rng = 0x9E3779B9u;
     swtd_vcm_card_t vcm[6];
     /* the mod osc */
@@ -93,14 +96,13 @@ void Engine::prepare(double s)
     swtd_delay_init(&d->echo, sr, 1.8f);
     d->hall.prepare(sr);
     d->rng = 0x9E3779B9u;
-    d->dr1 = d->dr2 = d->dw1 = d->dw2 = 0.0f;
-    d->drN = 0;
+    d->w1 = d->w2 = d->wc = d->f1 = d->f2 = Wander();
     d->mph = 0.25f;
     d->pitch = 60.0f;
     d->velSm = 0.8f;
     panic();
 }
-void Engine::setVcm(float amount) { swtd_vcm_make(d->vcm, 6, 1, swtd_vcm_seed("papagei"), amount); }
+void Engine::setVcm(float amount) { swtd_vcm_make(d->vcm, 6, 1, swtd_vcm_seed("papagei"), amount); d->an = 2.0f * amount; }
 
 /* ===================================================================================== the keys === */
 static void lineOff(Engine::Impl &D) { D.gate = false; D.fe.let(); D.ae.let(); }
@@ -178,12 +180,16 @@ void Engine::panic()
     Impl &D = *d;
     D.fe = Env();
     D.ae = Env();
-    D.lp = Ladder();
-    D.hb = D.ra = D.rb = HalfBand();
+    { Ladder4 z; D.lp = z; }
+    D.up1 = D.up2a = D.dn1 = D.dn2a = D.ra = D.rb = HalfBand();
+    D.c1 = D.c2 = D.c3 = D.cv = Coupler();
+    D.pink = Pink();
+    D.wcWas = -1.0f;
+    D.jit1 = D.jit2 = D.xWas = D.ctWas = 0.0f;
     D.o1 = Osc();
     D.o2 = Osc();
     D.subR.clear();
-    D.y1 = D.y2 = D.topS = D.bodyS = D.nzS = D.pulSm = 0.0f;
+    D.y1 = D.y2 = D.nzS = D.pulSm = 0.0f;
     D.bend = D.mod = D.at = 0.0f;
     D.cc74 = 0.5f;
     for (Glide2 *g : {&D.mpw, &D.tune, &D.omod, &D.oatt, &D.o1mix, &D.o1att, &D.o2p, &D.o2mix, &D.m1, &D.m2, &D.m3, &D.cut, &D.res, &D.fenv, &D.fmod, &D.fatt, &D.avel, &D.vol,
@@ -220,9 +226,15 @@ void Engine::render(float *L, float *R, int n)
     const auto &c1 = D.vcm[0];
     const auto &c2 = D.vcm[1];
     const float ks = 1.0f - std::exp(-1.0f / (0.005f * sr));
-    const bool os2 = sr < 70000.0f;
-    const float wLp = PI / (sr * (os2 ? 2.0f : 1.0f));
-    const float topK = 1.0f - std::exp(-2.0f * PI * 9000.0f / sr), bodyK = 1.0f - std::exp(-2.0f * PI * 300.0f / sr);
+    /* the filter and the amplifier run at four times the rate (twice from 88.2 kHz up) */
+    const int OS = sr < 70000.0f ? 4 : 2;
+    const float osr = sr * (float)OS, isr = 1.0f / sr, wF = PI / osr, topHz = minf(20000.0f, osr * 0.23f);
+    const float fbK = 1.0f - std::exp(-2.0f * PI * 9.0f / osr), acK = 1.0f - std::exp(-2.0f * PI * 6.5f / sr), an = D.an;
+    /* not quite in octaves: each position of the two switches a little off, always the same */
+    static const float OCT1[5] = {-2.1f, 1.4f, 0.0f, -1.7f, 2.6f}, OCT2[5] = {0.0f, 1.9f, -1.2f, 0.0f, -2.3f};
+    const float oe1 = OCT1[P.p[P_O1OCT]] * an, oe2 = OCT2[P.p[P_O2OCT]] * an;
+    const float wk = 1.0f - std::exp(-1.0f / (1.6f * sr)), fk = 1.0f - std::exp(-1.0f / (0.05f * sr));
+    const int wn = (int)(2.4f * sr), fn = (int)(0.16f * sr);
     const float nzK = 1.0f - std::exp(-2.0f * PI * 7000.0f / sr), pulK = 1.0f - std::exp(-1.0f / (0.0007f * sr)), noiseG = std::sqrt(sr / 44100.0f);
 
     /* ---- the controls */
@@ -244,25 +256,23 @@ void Engine::render(float *L, float *R, int n)
     struct Pair { Glide2 *g; float t; };
     const Pair prs[] = {{&D.mpw, 0.03f + 0.94f * K(P_MPW)}, {&D.tune, (float)P.p[P_TUNE] * 0.004f}, {&D.omod, sq(K(P_OMOD)) * 12.0f}, {&D.oatt, sq(K(P_OATT)) * 24.0f},
                         {&D.o1mix, K(P_O1MIX)}, {&D.o1att, sq(K(P_O1ATT)) * 24.0f}, {&D.o2p, o2t}, {&D.o2mix, K(P_O2MIX)},
-                        {&D.m1, 0.55f * K(P_MIX1)}, {&D.m2, 0.55f * K(P_MIX2)}, {&D.m3, ring ? 0.9f * K(P_MIX3) : 0.5f * sq(K(P_MIX3))},
+                        {&D.m1, K(P_MIX1)}, {&D.m2, K(P_MIX2)}, {&D.m3, ring ? 1.25f * K(P_MIX3) : sq(K(P_MIX3))},
                         {&D.cut, K(P_CUT)}, {&D.res, K(P_RES)}, {&D.fenv, K(P_FENV) * 8.5f}, {&D.fmod, sq(K(P_FMOD)) * 4.5f}, {&D.fatt, sq(K(P_FATT)) * 6.0f},
                         {&D.avel, K(P_AVEL)}, {&D.vol, lv * lv * 1.35f}, {&D.emix, K(P_EMIX)}, {&D.hmix, K(P_HMIX)}, {&D.o2lvl, lo2 * lo2 * 0.8f},
                         {&D.wheel, D.mod}, {&D.bendS, D.bend}, {&D.press, D.at}, {&D.cc, D.cc74}};
     for (auto &q : prs) q.g->to(q.t);
     const swtd_delay_cfg_t ec = {echoSeconds(K(P_ETIME)), 0.75f, 0.96f * K(P_EREP), SWTD_DL_STEREO, 0, 3800.0f};
     const float t60 = 0.5f * std::pow(16.0f, K(P_HSIZE)), velK = 1.0f - std::exp(-1.0f / (0.002f * sr));
-    /* the two oscillators drift, each its own slow wander; a trace of it is always there */
-    const float dk = 1.0f - std::exp(-1.0f / (1.2f * sr));
     Wave w1, w2;
-    w2.set(P.p[P_O2WAVE] ? 1.0f : 0.5f, 0.5f);
+    w2.set(P.p[P_O2WAVE] ? 1.0f : 0.5f, 0.488f);                       /* (no square is quite one) */
     float peak = 0.0f, triPk = 0.0f;
     bool any = false;
 
     for (int i = 0; i < n; i++) {
         for (auto &q : prs) q.g->run(q.t, ks);
-        if (--D.drN <= 0) { D.drN = (int)(sr * (1.5f + 1.25f * (1.0f + rndF(D.rng)))); D.dw1 = rndF(D.rng); D.dw2 = rndF(D.rng); }
-        D.dr1 += (D.dw1 - D.dr1) * dk;
-        D.dr2 += (D.dw2 - D.dr2) * dk;
+        /* it is never quite still: slow drift, a faster flutter on top, both oscillators and the cutoff each their own way */
+        const float dr1 = (D.w1.run(D.rng, wk, wn) * 5.5f + D.f1.run(D.rng, fk, fn) * 1.1f) * an, dr2 = (D.w2.run(D.rng, wk, wn) * 5.5f + D.f2.run(D.rng, fk, fn) * 1.1f) * an;
+        const float drc = D.wc.run(D.rng, wk, wn) * 0.035f * an;
         /* -- the mod osc: both of its waves at once */
         float tri = 0.0f, pul = 0.0f;
         if (mon) {
@@ -282,23 +292,32 @@ void Engine::render(float *L, float *R, int n)
         const float fen = D.fe.tick(sustain), aen = D.ae.tick(true);
         const float white = rndF(D.rng);
         D.nzS += (white - D.nzS) * nzK;
-        const float nz = D.nzS * noiseG;
+        const float nz = D.nzS * noiseG, pink = D.pink.run(white);
 
         /* -- the pitch */
         D.pitch += ((float)D.note - D.pitch) * glK;
         const float p = D.pitch + D.bendS.b * br + D.tune.b;
-        const float osig = osrc == OS_PULSE ? D.pulSm : osrc == OS_NOISE ? nz : osrc == OS_ENV ? fen : D.y2;
+        const float osig = osrc == OS_PULSE ? D.pulSm : osrc == OS_NOISE ? pink * 1.6f : osrc == OS_ENV ? fen : D.y2;
         const float both = tri * (D.omod.b + D.wheel.b * D.wheel.b * 1.5f) + osig * D.oatt.b;
-        const float s1 = o1src == O1S_TRI ? tri : o1src == O1S_AUDSUB ? D.y2 : o1src == O1S_ENV ? fen : nz;
-        const float n1 = p + oct1 + both + s1 * D.o1att.b + (swtd_vcm_cents(&c1, p) + D.dr1 * 1.6f) * 0.01f;
-        const float n2 = (60.0f + (p - 60.0f) * key2) + oct2 + both + D.o2p.b + env2 * fen + (swtd_vcm_cents(&c2, p) + D.dr2 * 1.6f) * 0.01f;
-        const float i1 = clampf(440.0f * fexp2((n1 - 69.0f) * (1.0f / 12.0f)) / sr, 1e-7f, 0.45f);
-        const float i2 = clampf((slow ? 2.0f * fexp2((n2 - oct2 - 60.0f) * (1.0f / 12.0f)) : 440.0f * fexp2((n2 - 69.0f) * (1.0f / 12.0f))) / sr, 1e-7f, 0.45f);
-        w1.set(D.o1mix.b * 0.5f, 0.5f);
+        const float s1 = o1src == O1S_TRI ? tri : o1src == O1S_AUDSUB ? D.y2 : o1src == O1S_ENV ? fen : pink * 1.6f;
+        const float n1 = p + oct1 + both + s1 * D.o1att.b + (swtd_vcm_cents(&c1, p) + dr1 + oe1) * 0.01f;
+        const float n2 = (60.0f + (p - 60.0f) * key2) + oct2 + both + D.o2p.b + env2 * fen + (swtd_vcm_cents(&c2, p) + dr2 + oe2) * 0.01f;
+        /* (the ramp's reset takes its time: the higher, the flatter; and no two cycles are the same length) */
+        const float lag = 0.9e-6f * an;
+        float h1 = 440.0f * fexp2((n1 - 69.0f) * (1.0f / 12.0f)), h2 = slow ? 2.0f * fexp2((n2 - oct2 - 60.0f) * (1.0f / 12.0f)) : 440.0f * fexp2((n2 - 69.0f) * (1.0f / 12.0f));
+        h1 *= (1.0f + D.jit1) / (1.0f + h1 * lag);
+        h2 *= (1.0f + D.jit2) / (1.0f + h2 * lag);
+        const float i1 = clampf(h1 * isr, 1e-7f, 0.45f), i2 = clampf(h2 * isr, 1e-7f, 0.45f);
+        w1.set((0.02f + 0.98f * D.o1mix.b) * 0.5f, 0.5f);                 /* (the triangle is folded from the ramp: a trace of it stays) */
         bool wr1, wr2;
         float wd1 = 0.0f, wd2 = 0.0f;
         const float o1 = D.o1.tick(tab, w1, i1, -1.0f, wr1, wd1);
-        const float top = D.o2.tick(tab, w2, i2, sync && wr1 ? wd1 : -1.0f, wr2, wd2);
+        /* SYNC - and without it a trace of the same: both ramps hang on one supply, one's reset dips the other's threshold. Almost
+           there, it falls with it: close tunings do not beat evenly, they lean on each other */
+        const bool dip = wr1 && !slow && D.o2.ph > 1.0f - 0.0007f * an - i2 && D.o2.ph + i2 < 1.0f;
+        const float top = D.o2.tick(tab, w2, i2, (sync && wr1) || dip ? wd1 : -1.0f, wr2, wd2);
+        if (wr1) D.jit1 = rndF(D.rng) * 0.00045f * an;
+        if (wr2) D.jit2 = rndF(D.rng) * 0.00045f * an;
         if (wr2) {
             D.subR.add(tab, -2.0f * D.subS, wd2, 0);
             D.subS = -D.subS;
@@ -317,58 +336,60 @@ void Engine::render(float *L, float *R, int n)
             D.rb.up(o2, b0, b1);
             third = D.ra.down(a0 * b0, a1 * b1);
         }
-        const float mix = D.m1.b * o1 + D.m2.b * o2 + D.m3.b * third;
-        D.topS = flushDn(D.topS + (mix - D.topS) * topK);
-        D.bodyS = flushDn(D.bodyS + (D.topS - D.bodyS) * bodyK);
-        const float x = D.topS + 0.22f * D.bodyS;
+        /* no buffers in front of the filter: each source through its capacitor and its resistor onto one point, where all of them
+           load each other */
+        const float x = (D.m1.b * D.c1.run(o1, acK) + D.m2.b * D.c2.run(o2, acK) + D.m3.b * D.c3.run(third, acK)) / (0.62f + 0.19f * (D.m1.b + D.m2.b + D.m3.b)) * 1.42f + nz * 0.0011f;
 
-        /* -- the filter */
+        /* -- the filter's controls */
         const float fs = fsrc == FS_PULSE ? D.pulSm : fsrc == FS_AUDSUB ? o2 : fsrc == FS_AUDIO ? o1 : nz;
-        const float cut = 4.321928f + D.cut.b * 9.813781f + c1.cutoff + (D.cc.b - 0.5f) * 8.0f + D.fenv.b * fen + tri * D.fmod.b + fs * D.fatt.b
+        const float cut = 4.321928f + D.cut.b * 9.813781f + c1.cutoff + drc + (D.cc.b - 0.5f) * 8.0f + D.fenv.b * fen + tri * D.fmod.b + fs * D.fatt.b
                         + fkey * (p - 60.0f) + fvel * (D.velSm - 0.6f) + D.press.b * 2.0f;
-        const float ra = D.res.b, rt = clampf((ra - 0.82f) * (1.0f / 0.18f), 0.0f, 1.0f);
-        float kr = (4.1f * ra * (0.55f + 0.45f * ra) + 1.1f * rt * rt) * (1.0f + 2.0f * c1.reso);
-        {
-            float t = clampf((cut - 13.0f) * 1.1f, 0.0f, 1.0f);
-            kr *= 1.0f - 0.45f * t * (2.0f - t);
-            t = clampf((cut - 4.64f) * 0.8f, 0.0f, 1.0f);
-            kr *= 0.55f + 0.45f * t * (2.0f - t);
-        }
-        const float comp = 1.0f + kr * 0.42f;
-        const float g = tanR(wLp * clampf(fexp2(cut), 12.0f, 17500.0f)), ig = 1.0f / (1.0f + g), G = g * ig, G4 = 1.0f / (1.0f + kr * G * G * G * G);
-        float y;
-        if (os2) {
-            float e0, e1;
-            D.hb.up(x, e0, e1);
-            e0 = D.lp.run(hot(e0), G, ig, G4, kr);
-            e1 = D.lp.run(hot(e1), G, ig, G4, kr);
-            y = D.hb.down(e0, e1);
-        } else
-            y = D.lp.run(hot(x), G, ig, G4, kr);
-        y *= comp;
+        const float ra = D.res.b, k = (4.45f * ra * (0.62f + 0.38f * ra)) * (1.0f + 0.6f * c1.reso), comp = 1.0f + 0.30f * k;
+        const float fc = clampf(fexp2(cut), 12.0f, topHz);
+        if (D.wcWas < 0.0f) D.wcWas = fc;
 
-        /* -- the amplifier */
+        /* -- the amplifier's control */
         D.velSm += (D.vel - D.velSm) * velK;
         const float vg = 1.0f - D.avel.b + D.avel.b * D.velSm * (0.4f + 0.6f * D.velSm);
         float ctl = aen;                                                   /* SUSTAIN: up with the key, its own decay after it */
         if (actl == VC_ENV) ctl = trig == TR_GATE ? fen : fen * aen;       /* (fired by an oscillator: only while a key lets it) */
         else if (actl == VC_PULSE) ctl = aen * (mon ? D.pulSm : 1.0f);
         else if (actl == VC_TRI) ctl = aen * (mon ? 0.5f + 0.5f * tri : 1.0f);
-        const float sig = asig == VS_FILTER ? y : asig == VS_AUDIO ? 0.6f * o1 : asig == VS_AUDSUB ? 0.6f * o2 : 0.7f * nz;
-        const float a = softT(sig * 0.8f) * 1.25f * ctl * vg * c1.level;
+        ctl *= vg * c1.level;
+
+        /* -- both at the high rate, the controls drawn between the samples */
+        float in[4], ou[4];
+        {
+            float a0, a1;
+            D.up1.up(x, a0, a1);
+            if (OS == 4) { D.up2a.up(a0, in[0], in[1]); D.up2a.up(a1, in[2], in[3]); }
+            else { in[0] = a0; in[1] = a1; }
+        }
+        const float raw = asig == VS_AUDIO ? o1 : asig == VS_AUDSUB ? o2 : 1.1f * nz, os = 1.0f / (float)OS;
+        for (int q = 0; q < OS; q++) {
+            const float f = (float)(q + 1) * os, hz = D.wcWas + (fc - D.wcWas) * f, ct = D.ctWas + (ctl - D.ctWas) * f;
+            const float y = D.lp.run(in[q], tanR(wF * hz), k, fbK);
+            const float sig = asig == VS_FILTER ? y * comp * 0.74f : (D.xWas + (raw - D.xWas) * f) * 0.6f;
+            ou[q] = ampPair(sig, ct);
+        }
+        D.wcWas = fc;
+        D.ctWas = ctl;
+        D.xWas = raw;
+        const float a = D.cv.run((OS == 4 ? D.dn1.down(D.dn2a.down(ou[0], ou[1]), D.dn2a.down(ou[2], ou[3])) : D.dn1.down(ou[0], ou[1])), acK);
+
         /* -- OUTPUT II: past the filter (or the amplifier once more), driven, with the key */
         float two = 0.0f;
         if (D.o2lvl.b > 1e-5f) {
-            const float s2 = out2 == O2_AUDIO ? o1 * aen : out2 == O2_AUDSUB ? o2 * aen : out2 == O2_NOISE ? nz * aen : a * 1.6f;
+            const float s2 = out2 == O2_AUDIO ? o1 * aen : out2 == O2_AUDSUB ? o2 * aen : out2 == O2_NOISE ? nz * aen : a * 2.0f;
             two = softT(s2 * 2.2f + 0.12f) - 0.1195f;
             two *= D.o2lvl.b * (out2 == O2_VCA ? 1.0f : vg);
         }
-        L[i] = R[i] = a * 1.03f + two * 0.6f;
+        L[i] = R[i] = a * 0.80f + two * 0.42f;
     }
     D.lp.flush();
-    D.hb.flush();
-    D.ra.flush();
-    D.rb.flush();
+    for (HalfBand *h : {&D.up1, &D.up2a, &D.dn1, &D.dn2a, &D.ra, &D.rb}) h->flush();
+    for (Coupler *c : {&D.c1, &D.c2, &D.c3, &D.cv}) c->flush();
+    if (!D.lp.sane()) panic();
 
     /* ---- the console, the echo, the hall, the volume, the output stage */
     if (finishOn) {

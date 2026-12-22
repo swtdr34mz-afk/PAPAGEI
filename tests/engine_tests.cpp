@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (PAPAGEI) */
 /* PAPAGEI's engine alone (no JUCE). Run: build-tests/engine_tests (exit 1 on a failure); with a folder as argument it
  * writes each program and effect as a WAV there. */
+#include "Circuit.h"
 #include "Engine.h"
 #include "Presets.h"
 #include <algorithm>
@@ -135,13 +136,55 @@ int main(int argc, char **argv)
     /* 3: the filter: 24 dB an octave, sings in tune at the top of RESONANCE */
     {
         auto level = [&](int cut) { fresh(e, with(open(), {{P_O1MIX, 0}, {P_O1OCT, 4}, {P_CUT, cut}})).noteOn(1, 84, 0.8f); return db(rms(play(e, 1.0f).L, 0.5f, 1.0f)); };
-        const float a = level(520), b = level(520 - 102);
+        const float a = level(700), b = level(700 - 102);
         CHECK(a - b > 20.0f && a - b < 28.0f, "the slope: %.1f dB an octave", (double)(a - b));
         fresh(e, with(open(), {{P_MIX1, 0}, {P_MIX3, 60}, {P_RES, 1000}, {P_CUT, 550}, {P_FKEY, 1}})).noteOn(1, 60, 0.8f);
         auto r = play(e, 2.0f);
         const float hz = pitchHz(r.L, 0.8f);
         std::printf("self-oscillation: %.0f Hz (the knob says %.0f), %.1f dB\n", (double)hz, (double)cutoffHz(0.55f), (double)db(rms(r.L, 1, 2)));
         CHECK(rms(r.L, 1, 2) > 0.03f && std::fabs(cents(hz, cutoffHz(0.55f))) < 200.0f, "it sings: %.0f Hz", (double)hz);
+    }
+    /* 3b: the ladder against its own equation, solved in tiny steps (RK4, a 24th of the filter's step) */
+    for (double fc : {150.0, 900.0, 4000.0}) for (double k : {0.0, 2.0, 3.8}) {
+        Ladder4 l;
+        const double fs = 192000, h = 1 / fs / 24, wc = 2 * M_PI * fc, wfb = 2 * M_PI * 9;
+        const float fbk = (float)(1 - std::exp(-wfb / fs)), g = (float)std::tan(M_PI * fc / fs);
+        auto in = [](double x) { double s = 0; for (int n = 1; n < 40; n++) s += std::sin(2 * M_PI * 110 * n * x) / n; return 0.9 * s; };
+        auto T = [](double x, double d) { const double q = std::tanh(x); return q - d * q * q; };
+        double v[5] = {}, err = 0, sum = 0;
+        auto D = [&](const double *x, double u, double *o) {
+            o[0] = wc * (T(u - k * (x[3] - x[4]), l.d[0]) - T(x[0], l.d[1]));
+            for (int n = 1; n < 4; n++) o[n] = wc * (T(x[n - 1], l.d[n]) - T(x[n], l.d[n + 1]));
+            o[4] = wfb * (x[3] - x[4]);
+        };
+        for (int n = 1; n <= 9600; n++) {
+            const float y = l.run((float)in(n / fs), g, (float)k, fbk);
+            for (int m = 0; m < 24; m++) {
+                const double x = (n - 1) / fs + m * h;
+                double a[5], b[5], c[5], e4[5], q[5];
+                D(v, in(x), a);
+                for (int z = 0; z < 5; z++) q[z] = v[z] + h / 2 * a[z];
+                const double mid = in(x + h / 2);
+                D(q, mid, b);
+                for (int z = 0; z < 5; z++) q[z] = v[z] + h / 2 * b[z];
+                D(q, mid, c);
+                for (int z = 0; z < 5; z++) q[z] = v[z] + h * c[z];
+                D(q, in(x + h), e4);
+                for (int z = 0; z < 5; z++) v[z] += h / 6 * (a[z] + 2 * b[z] + 2 * c[z] + e4[z]);
+            }
+            if (n > 4800) { err += (y - v[3]) * (y - v[3]); sum += v[3] * v[3]; }
+        }
+        CHECK(10 * std::log10(err / sum) < -45.0, "the ladder at %.0f Hz, feedback %.1f: %.0f dB off its equation", fc, k, 10 * std::log10(err / sum));
+    }
+    /* 3c: never quite still, and VCM 0 stands still */
+    for (float v : {0.0f, 0.5f}) {
+        e.prepare(SR); e.setProgram(open()); e.setVcm(v); e.setFinish(false);
+        e.noteOn(1, 69, 0.8f);
+        auto r = play(e, 12.0f);
+        float lo = 1e9f, hi = -1e9f;
+        for (int s = 1; s < 11; s++) { const float c = cents(pitchHz(r.L, (float)s), 440.0f); lo = std::min(lo, c); hi = std::max(hi, c); }
+        std::printf("VCM %.0f: the pitch between %.1f and %.1f cents\n", (double)(v * 100), (double)lo, (double)hi);
+        CHECK(v > 0 ? hi - lo > 0.8f && hi < 16.0f && lo > -16.0f : hi - lo < 0.2f, "drift at VCM %.1f: %.1f..%.1f", (double)v, (double)lo, (double)hi);
     }
     /* 4: the envelopes' times are what the display says; the longest release still sounds a second after the key */
     {
@@ -263,7 +306,7 @@ int main(int argc, char **argv)
         play(e, 20.0f, 128);
         const double pc = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / 20.0 * 100.0;
         std::printf("cost: %.1f %% of a core\n", pc);
-        CHECK(pc < 12.0, "cost %.1f %%", pc);
+        CHECK(pc < 20.0, "cost %.1f %%", pc);
         e.panic();
         t0 = std::chrono::steady_clock::now();
         play(e, 100.0f, 128);

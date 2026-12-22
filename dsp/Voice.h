@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PAPAGEI) */
-/* The voice's parts (from AR5CH, there from PROBLEM 6): the band-limited oscillator, the four saturating stages of the
- * filter solved without a delay, eased controls, the output stage that guards ears and speakers. */
+/* The voice's parts (from AR5CH, there from PROBLEM 6): the band-limited oscillator, eased controls, the output stage that guards ears and speakers. */
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -60,6 +59,8 @@ inline float tanR(float w)                       /* (good up to the top of the c
 
 /* ------------------------------------------------------------- the oscillators --- */
 /* TRIANGLE (shape 0) - SAW (0.5) - PULSE (1), crossfaded, the pulse's DC taken out */
+/* BOW: a capacitor charged through a real current source: the ramp bends a little on its way up */
+constexpr float BOW = 0.045f;
 struct Wave {
     float wt = 0, ws = 1, wp = 0, pw = 0.5f, dc = 0;
     void set(float shape, float width)
@@ -72,7 +73,8 @@ struct Wave {
     }
     inline float at(float ph) const
     {
-        float y = ws * (2.0f * ph - 1.0f) - dc;
+        const float r = 2.0f * ph - 1.0f;
+        float y = ws * (r + BOW * (1.0f - r * r)) - dc;
         if (wt > 0.0f) y += wt * (1.0f - 4.0f * std::fabs(ph - 0.5f));
         if (wp > 0.0f) y += ph < pw ? wp : -wp;
         return y;
@@ -81,7 +83,7 @@ struct Wave {
 struct Osc {
     float ph = 0.0f;
     BlRing r{};
-    inline float slope(const Wave &w, float p, float inc) const { return w.wt * (p < 0.5f ? 4.0f : -4.0f) * inc; }
+    inline float slope(const Wave &w, float p, float inc) const { return (w.wt * (p < 0.5f ? 4.0f : -4.0f) + w.ws * (2.0f - 4.0f * BOW * (2.0f * p - 1.0f))) * inc; }
     /* reset >= 0: hard sync, that many samples ago. wrapped (wd: how long ago): the phase came round */
     inline float tick(const float *tab, const Wave &w, float inc, float reset, bool &wrapped, float &wd)
     {
@@ -92,7 +94,7 @@ struct Osc {
             float pr = old + inc * (1.0f - reset);
             if (pr >= 1.0f) pr -= 1.0f;
             r.add(tab, w.at(0.0f) - w.at(pr), reset, 0);
-            if (w.wt > 0.0f) r.add(tab, slope(w, 0.0f, inc) - slope(w, pr, inc), reset, 1);
+            r.add(tab, slope(w, 0.0f, inc) - slope(w, pr, inc), reset, 1);
             p = inc * reset;
             wrapped = true;
             wd = reset;
@@ -103,7 +105,7 @@ struct Osc {
             if (w.wp > 0.0f && old < w.pw)                             /* (a very wide pulse: falls and rises in one sample) */
                 r.add(tab, -2.0f * w.wp, minf((p + 1.0f - w.pw) / inc, 0.999f), 0);
             r.add(tab, 2.0f * w.wp - 2.0f * w.ws, wd, 0);
-            if (w.wt > 0.0f) r.add(tab, 8.0f * w.wt * inc, wd, 1);
+            if (w.wt + w.ws > 0.0f) r.add(tab, 8.0f * (w.wt + w.ws * BOW) * inc, wd, 1);
             if (w.wp > 0.0f && p >= w.pw) r.add(tab, -2.0f * w.wp, minf((p - w.pw) / inc, 0.999f), 0);
         } else {
             if (w.wp > 0.0f && old < w.pw && p >= w.pw) r.add(tab, -2.0f * w.wp, minf((p - w.pw) / inc, 0.999f), 0);
@@ -112,46 +114,6 @@ struct Osc {
         ph = p;
         return r.out(w.at(p));
     }
-};
-
-/* ------------------------------------------------------------------ the filters --- */
-/* a stage's curve: L tanh(x / L) */
-inline float stage(float x)
-{
-    const float L = 1.2f, t = x * (1.0f / L);
-    if (t > 3.0f) return L;
-    if (t < -3.0f) return -L;
-    const float t2 = t * t;
-    return L * t * (27.0f + t2) / (27.0f + 9.0f * t2);
-}
-/* the mixer runs hot into the filter, a little lopsided (even harmonics): one oscillator already leans on it, two and
- * the sub press into each other as in one circuit - denser and rounder, not louder */
-inline float hot(float in)
-{
-    const float h = in * 2.3f;
-    return 0.92f * softT((h + 0.10f * h * h) * (1.0f / 1.5f));
-}
-struct Ladder {
-    float s1 = 0, s2 = 0, s3 = 0, s4 = 0;
-    inline float run(float x, float G, float ig, float G4, float k)
-    {
-        const float drv = 1.4f, G2 = G * G;
-        const float S = (G2 * G * s1 + G2 * s2 + G * s3 + s4) * ig;
-        float u = sat((x - k * S) * G4 * drv) * (1.0f / drv);
-        float rs = stage(u - s1) * G, y1 = rs + s1;
-        s1 = y1 + rs;
-        rs = stage(y1 - s2) * G;
-        const float y2 = rs + s2;
-        s2 = y2 + rs;
-        rs = stage(y2 - s3) * G;
-        const float y3 = rs + s3;
-        s3 = y3 + rs;
-        rs = stage(y3 - s4) * G;
-        const float y4 = rs + s4;
-        s4 = y4 + rs;
-        return y4;
-    }
-    void flush() { s1 = flushDn(s1); s2 = flushDn(s2); s3 = flushDn(s3); s4 = flushDn(s4); }
 };
 
 /* a value following its target in two stages: an S-curve, no zipper */

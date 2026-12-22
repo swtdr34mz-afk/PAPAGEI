@@ -22,24 +22,25 @@ std::vector<Program> build()
 {
     std::vector<Program> v;
     v.push_back(make("Init Patch", {}));
-    /* the bass: a saw against a square with its sub, a few cents apart; the filter closed, a short envelope that velocity
-       opens further. OUTPUT II lets a little of the sub past the filter, driven: the weight stays when the filter shuts */
+    /* the bass: a saw and a square a few cents apart, the square's sub an octave under them. All three pushed into the filter,
+       which is nearly shut and thrown open by a short envelope - further when hit harder. OUTPUT II lets the saw past the
+       filter, driven and quiet: the growl one still hears on small speakers */
     v.push_back(make("SIG Schwarzwald", {
-        {P_O1OCT, 1}, {P_O1MIX, 880}, {P_O2OCT, 2}, {P_O2PITCH, 42}, {P_O2WAVE, 1}, {P_O2MIX, 420}, {P_MIX1, 800}, {P_MIX2, 700},
-        {P_CUT, 300}, {P_RES, 330}, {P_FENV, 440}, {P_FKEY, 1}, {P_FVEL, 1}, {P_ATTACK, 60}, {P_DECAY, 440}, {P_ADECAY, 250}, {P_AVEL, 350},
-        {P_O2LVL, 330}, {P_O2SRC, O2_AUDSUB}, {P_GLIDE, 130}, {P_LEGATO, 1}, {P_VOL, 760}}));
-    /* the pad of a mono: a long line. Both oscillators breathe against each other, the mod osc's triangle in the pitch and
-       slower than one hears in the filter; attack and decay in seconds, a dark echo and the hall behind it */
+        {P_O1OCT, 2}, {P_O1MIX, 1000}, {P_O2OCT, 3}, {P_O2PITCH, 48}, {P_O2WAVE, 1}, {P_O2MIX, 640}, {P_MIX1, 1000}, {P_MIX2, 820},
+        {P_CUT, 390}, {P_RES, 390}, {P_FENV, 580}, {P_FKEY, 1}, {P_FVEL, 1}, {P_ATTACK, 40}, {P_DECAY, 430}, {P_ADECAY, 240}, {P_AVEL, 350},
+        {P_O2LVL, 480}, {P_O2SRC, O2_AUDIO}, {P_GLIDE, 130}, {P_LEGATO, 1}, {P_VOL, 780}}));
+    /* the pad of a mono: a long line. Two saws lean on each other, the triangle breathes in the pitch and slower than one hears
+       in the filter, noise barely there like air in front of a mouthpiece; attack and decay in seconds, a dark echo, the hall */
     v.push_back(make("SIG Morgenrot", {
-        {P_MFREQ, 510}, {P_OMOD, 75}, {P_O1OCT, 2}, {P_O1MIX, 640}, {P_O2OCT, 3}, {P_O2PITCH, -52}, {P_O2MIX, 640}, {P_O2WAVE, 0}, {P_MIX1, 720}, {P_MIX2, 740},
-        {P_CUT, 420}, {P_RES, 210}, {P_FENV, 250}, {P_FMOD, 160}, {P_FKEY, 1}, {P_KIND, 1}, {P_ATTACK, 740}, {P_DECAY, 760}, {P_ADECAY, 750}, {P_AVEL, 200}, {P_GLIDE, 420}, {P_LEGATO, 1},
-        {P_EMIX, 260}, {P_ETIME, 700}, {P_EREP, 440}, {P_HMIX, 330}, {P_HSIZE, 640}, {P_VOL, 760}}));
+        {P_MFREQ, 510}, {P_OMOD, 72}, {P_O1OCT, 2}, {P_O1MIX, 760}, {P_O2OCT, 3}, {P_O2PITCH, -56}, {P_O2MIX, 690}, {P_O2WAVE, 0}, {P_MIX1, 780}, {P_MIX2, 800}, {P_MIX3, 90},
+        {P_CUT, 445}, {P_RES, 260}, {P_FENV, 270}, {P_FMOD, 150}, {P_FKEY, 1}, {P_KIND, 1}, {P_ATTACK, 730}, {P_DECAY, 760}, {P_ADECAY, 750}, {P_AVEL, 200}, {P_GLIDE, 420}, {P_LEGATO, 1},
+        {P_EMIX, 260}, {P_ETIME, 700}, {P_EREP, 440}, {P_HMIX, 330}, {P_HSIZE, 640}, {P_VOL, 800}}));
     /* the lead that shows what the source switches are for: the second oscillator synced to the first and swept by the
        envelope; the audio oscillator itself, at its own rate, on the filter gives the edge a grain */
     v.push_back(make("SIG Papageno", {
-        {P_MFREQ, 545}, {P_O1OCT, 2}, {P_O1MIX, 1000}, {P_O2OCT, 3}, {P_O2PITCH, 340}, {P_SYNC, 1}, {P_O2ENV, 1}, {P_O2MIX, 1000}, {P_MIX1, 330}, {P_MIX2, 800},
-        {P_CUT, 560}, {P_RES, 260}, {P_FENV, 170}, {P_FKEY, 1}, {P_FATT, 260}, {P_FSRC, FS_AUDIO}, {P_ATTACK, 120}, {P_DECAY, 560}, {P_ADECAY, 380}, {P_GLIDE, 250},
-        {P_EMIX, 210}, {P_ETIME, 610}, {P_EREP, 330}, {P_HMIX, 130}, {P_HSIZE, 380}, {P_VOL, 740}}));
+        {P_MFREQ, 545}, {P_O1OCT, 2}, {P_O1MIX, 1000}, {P_O2OCT, 3}, {P_O2PITCH, 340}, {P_SYNC, 1}, {P_O2ENV, 1}, {P_O2MIX, 1000}, {P_MIX1, 420}, {P_MIX2, 900},
+        {P_CUT, 565}, {P_RES, 300}, {P_FENV, 190}, {P_FKEY, 1}, {P_FATT, 250}, {P_FSRC, FS_AUDIO}, {P_ATTACK, 120}, {P_DECAY, 580}, {P_ADECAY, 380}, {P_GLIDE, 250},
+        {P_EMIX, 210}, {P_ETIME, 610}, {P_EREP, 330}, {P_HMIX, 130}, {P_HSIZE, 380}, {P_VOL, 800}}));
     return v;
 }
 const std::vector<Program> &all()

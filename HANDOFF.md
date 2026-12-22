@@ -3,8 +3,13 @@
 ## Stand (22.12.2026)
 - Vorbild: PPG 1002 Mk2 (Kurzhandbuch und Frontfoto lagen vor). Mono, kein MPE. Kein "PPG", keine "1002" im Namen, auch keine Kurzform
   "PPG" auf dem Icon.
-- Engine (dsp/): Bausteine aus AR5CH/PROBLEM 6 (Voice.h, Dsp.h), Verschaltung neu (Engine.cpp): alle Quellenschalter laufen in
-  Audiorate. Sync nach dem Handbuch: der Audio/Sub-Oszillator folgt dem Audio-Oszillator. Tests: tests/engine_tests.cpp.
+- Engine (dsp/): Verschaltung in Engine.cpp, Oszillatoren in Voice.h (aus AR5CH/PROBLEM 6). Sync nach dem Handbuch: der Audio/Sub-Oszillator
+  folgt dem Audio-Oszillator.
+- Klang, zweiter Anlauf (22.12.2026): Circuit.h loest die Gleichung der Transistor-Kaskade (Quellen: AMSynths zu PPG 1020/303: Kaskade nach
+  Minimoog-Art, drei CA3086, Quellen ohne Puffer direkt ins Filter, Resonanz kostet Pegel). Filter und VCA laufen vierfach, Paare leicht
+  ungleich (gerade Obertoene), Koppelkondensatoren, Drift/Flattern/Oktavfehler am VCM-Regler, beide VCOs beeinflussen sich ueber die
+  Versorgung. Test 3b haelt das Filter gegen die exakte Loesung (unter -45 dB Abweichung). Bauteilwerte des Originals sind nicht bekannt:
+  Aussteuerung, Rueckkopplungs-Kondensator und Streuung sind gesetzt, nicht gemessen.
 - Eigenes gegenueber dem Original: Mod-Osc-Sync, Echo, Hall, HOLD, LEGATO, VCM, FINISH. OUTPUT II ist kein zweiter Ausgang, sondern
   ein angezerrter Weg am Filter vorbei, der mit der Taste oeffnet.
 - GUI (src/PluginEditor.cpp, src/ui/Parts.cpp, src/ui/Toggle.cpp aus HERRIN): zwoelf Module, 1520 x 730, Anordnung wie das Original,
