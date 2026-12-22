@@ -95,7 +95,6 @@ struct Engine::Impl {
     Out out;
     swtd_delay_t echo{};
     swtd::Hall hall;
-    float echoT = 0;                                                      /* (the echo's time, on its way) */
     float wasE = 0, wasH = 0, wasV = 0;                                   /* (the block's first values of ECHO, HALL, VOLUME) */
     int quiet = 1 << 28;
 };
@@ -293,14 +292,13 @@ void Engine::render(float *L, float *R, int n)
         D.t60S.init = D.repS.init = false;
         D.fOsc.snap(osrc); D.fO1.snap(o1src); D.fVcf.snap(fsrc); D.fCtl.snap(actl); D.fSig.snap(asig); D.fOut2.snap(out2); D.fRing.snap(ring);
         D.wasE = K(P_EMIX); D.wasH = K(P_HMIX); D.wasV = lv * lv * 1.35f;
-        D.echoT = echoSeconds(K(P_ETIME));
+        D.echo.t[0] = -1.0f;                                              /* (the echo's time as well) */
         D.asleep = false;
     }
     for (auto &q : prs) q.g->to(q.t);
     D.t60S.to(t60);
     D.repS.to(rep);
-    const float wantT = echoSeconds(K(P_ETIME));
-    swtd_delay_cfg_t ec = {D.echoT, 0.75f, rep, SWTD_DL_STEREO, 0, 3800.0f};
+    swtd_delay_cfg_t ec = {echoSeconds(K(P_ETIME)), 0.75f, rep, SWTD_DL_STEREO, 0, 3800.0f};
     const float slowK = 1.0f - std::exp(-1.0f / (0.06f * sr)), velK = 1.0f - std::exp(-1.0f / (0.002f * sr));
     Wave w1, w2;
     float peak = 0.0f, triPk = 0.0f;
@@ -442,8 +440,6 @@ void Engine::render(float *L, float *R, int n)
         float l = L[i], r = R[i], wl, wr, hl, hr;
         const float f = (float)(i + 1) / (float)n;
         ec.fb = D.repS.run(rep, slowK);
-        /* TIME: the tape speeds up or slows down on its way there, but never so far that it chirps */
-        ec.time = D.echoT += clampf(wantT - D.echoT, -1.5f * isr, 0.75f * isr);
         swtd_delay_tick(&D.echo, &ec, l, r, &wl, &wr);
         const float e = D.wasE + (D.emix.b - D.wasE) * f;
         l += wl * e * 0.9f;
