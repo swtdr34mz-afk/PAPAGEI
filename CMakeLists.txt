@@ -121,3 +121,6 @@ if(PAPAGEI_SNAPSHOT)
         JucePlugin_Build_Standalone=0)
     target_link_libraries(PapageiShot PRIVATE PapageiData juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()
+
+# the shared standard test, on every control: -DSWTD_STANDARD=ON builds StandardTest
+include(common/tools/standard.cmake)

@@ -19,10 +19,12 @@
 - Tooltips und Manual: docs/manual-entry.py (Werkzeuge: tools/manuals der Homepage).
 
 ## Offen
-- Rueckmeldung zu Klang und Optik, danach Endpruefung (swtdr34mz-plugin-pruefer), Homepage-Karte, Manual-Seite, Release 1.0 ([major]).
+- Klang, Optik und Farbwechsel sind freigegeben, Endpruefung und Reglerpruefung (tests/knob_tests.cpp) erledigt. 1.0 freigegeben am 22.12.2026.
 - Nicht geprueft: in einer echten DAW, Vergleich mit einem echten Geraet. Hub der Regler (Hz, Sekunden, Tiefen) ist geschaetzt,
   das Handbuch nennt keine Zahlen.
 
 ## Werkzeuge
 - Bild: [PAPAGEI_PLAY=1] PapageiShot out.png 1.5 3
 - Standardtest: PAPAGEI_STANDARDTEST=1 PapageiShot (braucht einen Fenstermanager, z. B. openbox in xvfb)
+- Reglerpruefung: build-tests/knob_tests (-v zeigt alle Werte, -v "echo, hall" nur diese Szene): jeder Regler im laufenden Ton gedreht,
+  gerissen, geruettelt; Filter, Resonanz, Presetwechsel, Tonwiederholung. Gemeinsamer Bedientest: -DSWTD_STANDARD=ON, build/StandardTest

@@ -80,6 +80,8 @@ jobs:
         run: cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release && cmake --build build-tests --parallel 4
       - name: run
         run: build-tests/engine_tests
+      - name: every knob turned (crackle, dead ways, the filter and its resonance)
+        run: build-tests/knob_tests
 
   # the plugin standard's measurable part, on the real plugin (tools/snapshot.cpp): INIT at the start, state, silence, the
   # window's size, every knob, no part on another; and pictures of it
@@ -95,12 +97,13 @@ jobs:
       - name: tooltips
         run: python3 tools/tipcheck.py
       - name: build
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DPAPAGEI_SNAPSHOT=ON -DPAPAGEI_LOCAL_TEST=ON && cmake --build build --target PapageiShot --parallel 4
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DPAPAGEI_SNAPSHOT=ON -DPAPAGEI_LOCAL_TEST=ON -DSWTD_STANDARD=ON && cmake --build build --target PapageiShot StandardTest --parallel 4
       - name: run
         shell: bash
         run: |
           s=$(find "$PWD/build" -name PapageiShot -type f -perm -u+x | head -1)
           HOME=$(mktemp -d) PAPAGEI_STANDARDTEST=1 xvfb-run -a -s "-screen 0 1920x1080x24" bash -c "openbox & sleep 2; '$s'"
+          HOME=$(mktemp -d) xvfb-run -a -s "-screen 0 1920x1080x24" bash -c "openbox & sleep 2; '$PWD/build/StandardTest'"
           mkdir shots && cd shots
           for v in 0 1 2 3; do xvfb-run -a "$s" program$v.png 1.5 $v; done
       - uses: actions/upload-artifact@v4

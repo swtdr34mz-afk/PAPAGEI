@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (PAPAGEI) */
 #include "PluginEditor.h"
 #include "SwtdGesture.h"
+#include "../common/SwtdGrip.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "PanelDialog.h"
@@ -113,7 +114,7 @@ public:
         startY = e.position.y;
         startT = q->getValue();
         moved = false;
-        swtd::gestureBegin(q);
+        grip.take(q);
         if (idx >= 0) panel.touch(idx);
     }
     void mouseDrag(const juce::MouseEvent &e) override
@@ -132,7 +133,7 @@ public:
                 const int n = q->getNumSteps(), v = (int)std::lround(q->getValue() * (float)(n - 1));
                 send((float)((v + 1) % n) / (float)(n - 1));
             }
-            swtd::gestureEnd(q);
+            grip.letGo();
         }
         right = false;
     }
@@ -163,6 +164,7 @@ private:
         if (v != q->getValue()) q->setValueNotifyingHost(v);
     }
     Panel &panel;
+    swtd::Grip grip;                                                      /* (closed with the window, too) */
     juce::RangedAudioParameter *q;
     const int idx;
     const float d;

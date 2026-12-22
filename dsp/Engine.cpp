@@ -95,6 +95,7 @@ struct Engine::Impl {
     Out out;
     swtd_delay_t echo{};
     swtd::Hall hall;
+    float echoT = 0;                                                      /* (the echo's time, on its way) */
     float wasE = 0, wasH = 0, wasV = 0;                                   /* (the block's first values of ECHO, HALL, VOLUME) */
     int quiet = 1 << 28;
 };
@@ -270,12 +271,13 @@ void Engine::render(float *L, float *R, int n)
     const bool mon = P.p[P_MON] != 0, sustain = P.p[P_KIND] != 0, sync = P.p[P_SYNC] != 0, ring = P.p[P_RING] != 0;
     const float mHz = P.p[P_MSYNC] ? (float)(D.hostBpm / 60.0) * modSyncDiv(P.p[P_MFREQ], nullptr) : modHz(K(P_MFREQ));
     const float mInc = minf(mHz / sr, 0.45f);
-    const int osrc = P.p[P_OSRC], o1src = P.p[P_O1SRC], fsrc = P.p[P_FSRC], trig = P.p[P_TRIG], actl = P.p[P_ACTL], asig = P.p[P_ASIG], out2 = P.p[P_O2SRC];
+    const int osrc = P.p[P_OSRC], o1src = P.p[P_O1SRC], fsrc = P.p[P_FSRC], trig = P.p[P_TRIG], actl = P.p[P_ACTL], asig = P.p[P_ASIG];
     const float oct1 = 12.0f * (float)(P.p[P_O1OCT] - 2);
     const bool slow = P.p[P_O2OCT] == 0;                                  /* (SUB: a modulator) */
     const float oct2 = 12.0f * (float)(P.p[P_O2OCT] - 3), key2 = P.p[P_O2KEY] ? 1.0f : 0.0f, env2 = P.p[P_O2ENV] ? 24.0f : 0.0f;
     const float br = (float)P.p[P_BEND];
     const float lv = K(P_VOL), lo2 = K(P_O2LVL);
+    const int out2 = lo2 > 0.0f || D.o2lvl.b <= 1e-5f ? P.p[P_O2SRC] : D.fOut2.to;   /* (going out: with the source it had) */
     const float o2t = slow ? (float)P.p[P_O2PITCH] * 0.002f * 48.0f : pitchSemis(P.p[P_O2PITCH]);
     struct Pair { Glide2 *g; float t; };
     const Pair prs[] = {{&D.mpw, 0.03f + 0.94f * K(P_MPW)}, {&D.tune, (float)P.p[P_TUNE] * 0.004f}, {&D.omod, sq(K(P_OMOD)) * 12.0f}, {&D.oatt, sq(K(P_OATT)) * 24.0f},
@@ -291,12 +293,14 @@ void Engine::render(float *L, float *R, int n)
         D.t60S.init = D.repS.init = false;
         D.fOsc.snap(osrc); D.fO1.snap(o1src); D.fVcf.snap(fsrc); D.fCtl.snap(actl); D.fSig.snap(asig); D.fOut2.snap(out2); D.fRing.snap(ring);
         D.wasE = K(P_EMIX); D.wasH = K(P_HMIX); D.wasV = lv * lv * 1.35f;
+        D.echoT = echoSeconds(K(P_ETIME));
         D.asleep = false;
     }
     for (auto &q : prs) q.g->to(q.t);
     D.t60S.to(t60);
     D.repS.to(rep);
-    swtd_delay_cfg_t ec = {echoSeconds(K(P_ETIME)), 0.75f, rep, SWTD_DL_STEREO, 0, 3800.0f};
+    const float wantT = echoSeconds(K(P_ETIME));
+    swtd_delay_cfg_t ec = {D.echoT, 0.75f, rep, SWTD_DL_STEREO, 0, 3800.0f};
     const float slowK = 1.0f - std::exp(-1.0f / (0.06f * sr)), velK = 1.0f - std::exp(-1.0f / (0.002f * sr));
     Wave w1, w2;
     float peak = 0.0f, triPk = 0.0f;
@@ -438,6 +442,8 @@ void Engine::render(float *L, float *R, int n)
         float l = L[i], r = R[i], wl, wr, hl, hr;
         const float f = (float)(i + 1) / (float)n;
         ec.fb = D.repS.run(rep, slowK);
+        /* TIME: the tape speeds up or slows down on its way there, but never so far that it chirps */
+        ec.time = D.echoT += clampf(wantT - D.echoT, -1.5f * isr, 0.75f * isr);
         swtd_delay_tick(&D.echo, &ec, l, r, &wl, &wr);
         const float e = D.wasE + (D.emix.b - D.wasE) * f;
         l += wl * e * 0.9f;
