@@ -26,7 +26,7 @@ namespace
 constexpr float PI_ = 3.14159265f, TOP = 50.0f, SWEEP = 150.0f * PI_ / 180.0f;
 /* the modules: twelve of one width; the rows their controls stand in */
 constexpr float X0 = 44.0f, CW = 119.33f, Y0 = 62.0f, Y1 = 674.0f, KD = 46.0f;
-constexpr float ROW[5] = {168.0f, 265.0f, 368.0f, 488.0f, 599.0f};
+constexpr float ROW[5] = {167.0f, 267.5f, 369.0f, 488.0f, 599.0f};
 constexpr float cx(int col) { return X0 + CW * ((float)col + 0.5f); }
 double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
 const Colour STEEL(0xffd6d9da), RED(0xffd8503a), YELLOW(0xffdfae3c), BLUE(0xff4a8fc4), PLUME(0xff5fae62);
