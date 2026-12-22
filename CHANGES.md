@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- The toggle switches are new: modelled as real metal, the lever leaning out of its bushing towards you, with its shadow on the panel (the old ones looked cut off and stuck on when they pointed up)
 
 ## 1.1
 - Fix: the echo no longer chirps when its TIME is thrown from one end to the other, and the first echo after a program change is in tune at once. <!-- no-announce -->

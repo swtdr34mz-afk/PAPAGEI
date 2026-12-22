@@ -29,6 +29,7 @@ struct UiResources
     UiResources() = default;
     ~UiResources();
 };
+juce::Image toggleSheet();                       /* the switches, all ways (ui/Toggle.h) */
 juce::Font font(Face f, float height);
 float textWidth(const juce::Font &, const juce::String &);
 

@@ -14,7 +14,7 @@ namespace rvui
 struct Store
 {
     juce::Typeface::Ptr t[4];
-    juce::Image tag;
+    juce::Image tag, toggles;
     std::map<int, juce::Image> coat;     /* the powder coat's tile, per pixel density */
     std::map<juce::int64, juce::Image> glint;   /* the lamp mirrored in that coat, per density and sheet size */
 };
@@ -29,6 +29,7 @@ static Store &get()
         store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::ChakraPetchBold_ttf, BinaryData::ChakraPetchBold_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
         store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+        store->toggles = juce::SoftwareImageType().convert(juce::ImageFileFormat::loadFrom(BinaryData::toggle_png, BinaryData::toggle_pngSize)).convertedToFormat(juce::Image::ARGB);
     }
     return *store;
 }
@@ -43,6 +44,7 @@ UiResources::~UiResources()
     juce::ImageCache::releaseUnusedImages();
 }
 
+juce::Image toggleSheet() { return get().toggles; }
 juce::Font font(Face f, float height) { return juce::Font(juce::FontOptions(get().t[(int)f]).withHeight(height)); }
 
 float textWidth(const juce::Font &f, const juce::String &t)
