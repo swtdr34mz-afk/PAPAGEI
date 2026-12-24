@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
+- While you drag the window's corner the panel is only stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
 
 ## 1.2
 - The toggle switches are new: modelled as real metal, the lever leaning out of its bushing towards you, with its shadow on the panel (the old ones looked cut off and stuck on when they pointed up)
