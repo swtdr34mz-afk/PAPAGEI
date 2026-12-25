@@ -27,6 +27,7 @@ on:
 
 permissions:
   contents: write
+  actions: read       # (the quick build takes over what an earlier one compiled)
 
 env:
   # what JUCE needs to build on Linux
@@ -93,11 +94,21 @@ jobs:
         with:
           submodules: true
       - name: dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS xvfb openbox
+        uses: swtdr34mz-afk/swtd-common/.github/actions/apt@stable
+        with:
+          packages: ${{ env.LINUX_DEPS }} xvfb openbox
       - name: tooltips
         run: python3 tools/tipcheck.py
+      - name: quick build (pull requests; a release is built as always)
+        if: github.event_name == 'pull_request'
+        uses: swtdr34mz-afk/swtd-common/.github/actions/quick@stable
+
       - name: build
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DPAPAGEI_SNAPSHOT=ON -DPAPAGEI_LOCAL_TEST=ON -DSWTD_STANDARD=ON && cmake --build build --target PapageiShot StandardTest --parallel 4
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DPAPAGEI_SNAPSHOT=ON -DPAPAGEI_LOCAL_TEST=ON -DSWTD_STANDARD=ON $QUICK && cmake --build build --target PapageiShot StandardTest --parallel 4
+
+      - name: keep what was compiled
+        if: github.event_name == 'pull_request'
+        uses: swtdr34mz-afk/swtd-common/.github/actions/quick-keep@stable
       - name: run
         shell: bash
         run: |
@@ -126,15 +137,25 @@ jobs:
 
       - name: dependencies (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS
+        uses: swtdr34mz-afk/swtd-common/.github/actions/apt@stable
+        with:
+          packages: ${{ env.LINUX_DEPS }}
+
+      - name: quick build (pull requests; a release is built as always)
+        if: github.event_name == 'pull_request'
+        uses: swtdr34mz-afk/swtd-common/.github/actions/quick@stable
 
       - name: configure
         shell: bash
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release 
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release $QUICK 
 
       - name: build
         shell: bash
         run: cmake --build build --config Release --parallel 4
+
+      - name: keep what was compiled
+        if: github.event_name == 'pull_request'
+        uses: swtdr34mz-afk/swtd-common/.github/actions/quick-keep@stable
 
       - name: no runtime DLLs (Windows)
         # the plugin must not need MSVCP140/VCRUNTIME140: hosts that load an older copy (Ableton Live, Win10) fail to scan it
