@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PAPAGEI) */
 #include "Presets.h"
+#include "EnvReach.h"
 #include <cstdio>
 #include <initializer_list>
 #include <vector>
@@ -41,6 +42,8 @@ std::vector<Program> build()
         {P_MFREQ, 545}, {P_O1OCT, 2}, {P_O1MIX, 1000}, {P_O2OCT, 3}, {P_O2PITCH, 340}, {P_SYNC, 1}, {P_O2ENV, 1}, {P_O2MIX, 1000}, {P_MIX1, 420}, {P_MIX2, 900},
         {P_CUT, 565}, {P_RES, 300}, {P_FENV, 190}, {P_FKEY, 1}, {P_FATT, 250}, {P_FSRC, FS_AUDIO}, {P_ATTACK, 120}, {P_DECAY, 580}, {P_ADECAY, 380}, {P_GLIDE, 250},
         {P_EMIX, 210}, {P_ETIME, 610}, {P_EREP, 330}, {P_HMIX, 130}, {P_HSIZE, 380}, {P_VOL, 800}}));
+    for (auto &p : v)   /* (made with the envelope's shorter reach: the same sound on the longer one) */
+        for (int i : {(int)P_FENV}) p.p[i] = (int16_t)swtd_reach_upgrade(&ENV_REACH, (float)p.p[i]);
     return v;
 }
 const std::vector<Program> &all()
