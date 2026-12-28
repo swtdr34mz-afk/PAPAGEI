@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PAPAGEI) */
 #include "Engine.h"
+#include "EnvReach.h"
 #include "Circuit.h"
 #include "Finish.h"
 #include "Voice.h"
@@ -282,7 +283,7 @@ void Engine::render(float *L, float *R, int n)
     const Pair prs[] = {{&D.mpw, 0.03f + 0.94f * K(P_MPW)}, {&D.tune, (float)P.p[P_TUNE] * 0.004f}, {&D.omod, sq(K(P_OMOD)) * 12.0f}, {&D.oatt, sq(K(P_OATT)) * 24.0f},
                         {&D.o1mix, K(P_O1MIX)}, {&D.o1att, sq(K(P_O1ATT)) * 24.0f}, {&D.o2p, o2t}, {&D.o2mix, K(P_O2MIX)},
                         {&D.m1, K(P_MIX1)}, {&D.m2, K(P_MIX2)}, {&D.m3, ring ? 1.25f * K(P_MIX3) : sq(K(P_MIX3))},
-                        {&D.cut, K(P_CUT)}, {&D.res, K(P_RES)}, {&D.fenv, K(P_FENV) * 8.5f}, {&D.fmod, sq(K(P_FMOD)) * 4.5f}, {&D.fatt, sq(K(P_FATT)) * 6.0f},
+                        {&D.cut, K(P_CUT)}, {&D.res, K(P_RES)}, {&D.fenv, K(P_FENV) * 8.5f + swtd_reach_more(&ENV_REACH, (float)P.p[P_FENV])}, {&D.fmod, sq(K(P_FMOD)) * 4.5f}, {&D.fatt, sq(K(P_FATT)) * 6.0f},
                         {&D.avel, K(P_AVEL)}, {&D.vol, lv * lv * 1.35f}, {&D.emix, K(P_EMIX)}, {&D.hmix, K(P_HMIX)}, {&D.o2lvl, lo2 * lo2 * 0.8f},
                         {&D.wheel, D.mod}, {&D.bendS, D.bend}, {&D.press, D.at}, {&D.cc, D.cc74},
                         {&D.monG, mon ? 1.0f : 0.0f}, {&D.wave2, P.p[P_O2WAVE] ? 1.0f : 0.5f}, {&D.fkeyS, P.p[P_FKEY] ? 1.0f / 12.0f : 0.0f}, {&D.fvelS, P.p[P_FVEL] ? 4.0f : 0.0f}};
